@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -79,31 +80,31 @@ public class CsvWorkerImportParser implements WorkerImportParser {
         worker.setName(get(record, "name"));
 
         CoordinatesRequest coordinates = new CoordinatesRequest();
-        coordinates.setX(parseInteger(get(record, "coordinates_x")));
-        coordinates.setY(parseLong(get(record, "coordinates_y")));
+        coordinates.setX(get(record, "coordinates_x", Integer::valueOf));
+        coordinates.setY(get(record, "coordinates_y", Long::valueOf));
         worker.setCoordinates(coordinates);
 
-        worker.setSalary(parseDouble(get(record, "salary")));
-        worker.setRating(parseInteger(get(record, "rating")));
-        worker.setStartDate(parseZonedDateTime(get(record, "start_date")));
-        worker.setPosition(parseEnum(Position.class, get(record, "position")));
-        worker.setStatus(parseEnum(Status.class, get(record, "status")));
+        worker.setSalary(get(record, "salary", Double::valueOf));
+        worker.setRating(get(record, "rating", Integer::valueOf));
+        worker.setStartDate(get(record, "start_date", ZonedDateTime::parse));
+        worker.setPosition(get(record, "position", Position::valueOf));
+        worker.setStatus(get(record, "status", Status::valueOf));
 
         String hairColor = get(record, "person_hair_color");
         if (hairColor != null) {
             PersonRequest person = new PersonRequest();
-            person.setEyeColor(parseEnum(Color.class, get(record, "person_eye_color")));
-            person.setHairColor(parseEnum(Color.class, hairColor));
+            person.setEyeColor(get(record, "person_eye_color", Color::valueOf));
+            person.setHairColor(Color.valueOf(hairColor));
 
             LocationRequest personLocation = new LocationRequest();
-            personLocation.setX(parseInteger(get(record, "person_location_x")));
-            personLocation.setY(parseInteger(get(record, "person_location_y")));
-            personLocation.setZ(parseLong(get(record, "person_location_z")));
+            personLocation.setX(get(record, "person_location_x", Integer::valueOf));
+            personLocation.setY(get(record, "person_location_y", Integer::valueOf));
+            personLocation.setZ(get(record, "person_location_z", Long::valueOf));
             person.setLocation(personLocation);
 
-            person.setBirthday(parseZonedDateTime(get(record, "person_birthday")));
-            person.setWeight(parseFloat(get(record, "person_weight")));
-            person.setNationality(parseEnum(Country.class, get(record, "person_nationality")));
+            person.setBirthday(get(record, "person_birthday", ZonedDateTime::parse));
+            person.setWeight(get(record, "person_weight", Float::valueOf));
+            person.setNationality(get(record, "person_nationality", Country::valueOf));
             worker.setPerson(person);
         }
 
@@ -111,31 +112,35 @@ public class CsvWorkerImportParser implements WorkerImportParser {
         if (orgName != null) {
             OrganizationRequest organization = new OrganizationRequest();
             organization.setFullName(orgName);
-            organization.setAnnualTurnover(parseFloat(get(record, "organization_annual_turnover")));
-            organization.setEmployeesCount(parseLong(get(record, "organization_employees_count")));
-            organization.setRating(parseInteger(get(record, "organization_rating")));
-            organization.setType(parseEnum(OrganizationType.class, get(record, "organization_type")));
+            organization.setAnnualTurnover(
+                    get(record, "organization_annual_turnover", Float::valueOf));
+            organization.setEmployeesCount(
+                    get(record, "organization_employees_count", Long::valueOf));
+            organization.setRating(get(record, "organization_rating", Integer::valueOf));
+            organization.setType(get(record, "organization_type", OrganizationType::valueOf));
 
             AddressRequest official = new AddressRequest();
             official.setStreet(get(record, "organization_official_address_street"));
-            String officialTownX = get(record, "organization_official_address_town_x");
+            Integer officialTownX = get(
+                    record, "organization_official_address_town_x", Integer::valueOf);
             if (officialTownX != null) {
                 LocationRequest town = new LocationRequest();
-                town.setX(parseInteger(officialTownX));
-                town.setY(parseInteger(get(record, "organization_official_address_town_y")));
-                town.setZ(parseLong(get(record, "organization_official_address_town_z")));
+                town.setX(officialTownX);
+                town.setY(get(record, "organization_official_address_town_y", Integer::valueOf));
+                town.setZ(get(record, "organization_official_address_town_z", Long::valueOf));
                 official.setTown(town);
             }
             organization.setOfficialAddress(official);
 
             AddressRequest postal = new AddressRequest();
             postal.setStreet(get(record, "organization_postal_address_street"));
-            String postalTownX = get(record, "organization_postal_address_town_x");
+            Integer postalTownX = get(
+                    record, "organization_postal_address_town_x", Integer::valueOf);
             if (postalTownX != null) {
                 LocationRequest town = new LocationRequest();
-                town.setX(parseInteger(postalTownX));
-                town.setY(parseInteger(get(record, "organization_postal_address_town_y")));
-                town.setZ(parseLong(get(record, "organization_postal_address_town_z")));
+                town.setX(postalTownX);
+                town.setY(get(record, "organization_postal_address_town_y", Integer::valueOf));
+                town.setZ(get(record, "organization_postal_address_town_z", Long::valueOf));
                 postal.setTown(town);
             }
             organization.setPostalAddress(postal);
@@ -155,27 +160,8 @@ public class CsvWorkerImportParser implements WorkerImportParser {
         }
     }
 
-    private Integer parseInteger(String value) {
-        return value == null ? null : Integer.parseInt(value);
-    }
-
-    private Long parseLong(String value) {
-        return value == null ? null : Long.parseLong(value);
-    }
-
-    private Double parseDouble(String value) {
-        return value == null ? null : Double.parseDouble(value);
-    }
-
-    private Float parseFloat(String value) {
-        return value == null ? null : Float.parseFloat(value);
-    }
-
-    private ZonedDateTime parseZonedDateTime(String value) {
-        return value == null ? null : ZonedDateTime.parse(value);
-    }
-
-    private <E extends Enum<E>> E parseEnum(Class<E> enumClass, String value) {
-        return value == null ? null : Enum.valueOf(enumClass, value);
+    private <T> T get(CSVRecord record, String column, Function<String, T> convert) {
+        String value = get(record, column);
+        return value == null ? null : convert.apply(value);
     }
 }

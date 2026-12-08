@@ -31,21 +31,6 @@ public class OrganizationRepository {
     }
 
     /**
-     * Ищет организацию по полному названию.
-     *
-     * @param fullName полное название
-     * @return организация или пустой результат
-     */
-    public Optional<Organization> findByFullName(String fullName) {
-        return entityManager.createQuery(
-                        "SELECT o FROM Organization o WHERE o.fullName = :fullName",
-                        Organization.class)
-                .setParameter("fullName", fullName)
-                .getResultStream()
-                .findFirst();
-    }
-
-    /**
      * Скалярная проекция для проверки названий в Java, без загрузки графа адресов.
      */
     public List<Object[]> findNames() {

@@ -88,14 +88,12 @@ public class WorkerImportValidator {
         if (organization != null) {
             reject(organization.getOfficialAddressId(), "organization.official_address_id", issues);
             reject(organization.getPostalAddressId(), "organization.postal_address_id", issues);
-            address(organization.getOfficialAddress(), "organization.official_address", issues);
-            address(organization.getPostalAddress(), "organization.postal_address", issues);
-        }
-    }
-
-    private void address(AddressRequest address, String path, List<ValidationIssue> issues) {
-        if (address != null) {
-            location(address.getTown(), path + ".town", issues);
+            AddressRequest official = organization.getOfficialAddress();
+            AddressRequest postal = organization.getPostalAddress();
+            location(official == null ? null : official.getTown(),
+                    "organization.official_address.town", issues);
+            location(postal == null ? null : postal.getTown(),
+                    "organization.postal_address.town", issues);
         }
     }
 

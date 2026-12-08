@@ -106,7 +106,7 @@ public class EventSessions {
      * @param message текстовый JSON
      */
     void send(Session connection, String message) {
-        Lock lock = lockOf(connection);
+        Lock lock = (Lock) connection.getUserProperties().get(LOCK);
         lock.lock();
 
         try {
@@ -131,7 +131,7 @@ public class EventSessions {
             send(connection, message);
         }
 
-        Lock lock = lockOf(connection);
+        Lock lock = (Lock) connection.getUserProperties().get(LOCK);
         lock.lock();
 
         try {
@@ -141,9 +141,5 @@ public class EventSessions {
         } finally {
             lock.unlock();
         }
-    }
-
-    private Lock lockOf(Session connection) {
-        return (Lock) connection.getUserProperties().get(LOCK);
     }
 }

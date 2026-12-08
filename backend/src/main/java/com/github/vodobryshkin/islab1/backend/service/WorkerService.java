@@ -197,12 +197,14 @@ public class WorkerService {
         Organization organization = organizationService.find(organizationId).orElse(null);
 
         if (organization == null) {
-            throw new WorkerOperationException(missing("organization", organizationId));
+            throw new WorkerOperationException(
+                    new Change(Outcome.REFERENCE_NOT_FOUND, null, "organization", organizationId));
         }
 
         Worker target = worker.get();
         if (rules.directorTaken(organization, target.getPosition(), Status.HIRED, workerId)) {
-            throw new WorkerOperationException(directorConflict(organization));
+            throw new WorkerOperationException(
+                    new Change(Outcome.CONFLICT, null, "director", organization.getId()));
         }
 
         if (target.getStatus() != Status.HIRED || target.getOrganization() == null
@@ -291,21 +293,22 @@ public class WorkerService {
      * owner -- ID обновляемого работника, его собственная персона не конфликтует.
      */
     private Optional<Change> refusal(Worker worker, Integer owner) {
-        Coordinates coordinates = worker.getCoordinates();
+        Long coordinatesId = worker.getCoordinates().getId();
 
-        if (coordinates.getId() != null
-                && coordinatesRepository.findById(coordinates.getId()).isEmpty()) {
-            return Optional.of(missing("coordinates", coordinates.getId()));
+        if (coordinatesId != null && coordinatesRepository.findById(coordinatesId).isEmpty()) {
+            return Optional.of(
+                    new Change(Outcome.REFERENCE_NOT_FOUND, null, "coordinates", coordinatesId));
         }
 
-        Optional<Change> organization = organizationRefusal(worker.getOrganization());
+        Organization organization = worker.getOrganization();
+        Optional<Change> refusal = organizationRefusal(organization);
 
-        if (organization.isPresent()) {
-            return organization;
+        if (refusal.isPresent()) {
+            return refusal;
         }
-        if (rules.directorTaken(worker.getOrganization(), worker.getPosition(),
-                worker.getStatus(), owner)) {
-            return Optional.of(directorConflict(worker.getOrganization()));
+        if (rules.directorTaken(organization, worker.getPosition(), worker.getStatus(), owner)) {
+            return Optional.of(
+                    new Change(Outcome.CONFLICT, null, "director", organization.getId()));
         }
         return personRefusal(worker.getPerson(), owner);
     }
@@ -319,9 +322,10 @@ public class WorkerService {
             return organizationService.refusal(organization);
         }
 
-        return organizationService.find(organization.getId()).isPresent()
+        long id = organization.getId();
+        return organizationService.find(id).isPresent()
                 ? Optional.empty()
-                : Optional.of(missing("organization", organization.getId()));
+                : Optional.of(new Change(Outcome.REFERENCE_NOT_FOUND, null, "organization", id));
     }
 
     /**
@@ -333,33 +337,26 @@ public class WorkerService {
             return Optional.empty();
         }
 
-        if (person.getId() == null) {
-            Location location = person.getLocation();
-            return location.getId() != null
-                    && locationRepository.findById(location.getId()).isEmpty()
-                    ? Optional.of(missing("location", location.getId()))
+        Long personId = person.getId();
+        if (personId == null) {
+            Long locationId = person.getLocation().getId();
+            return locationId != null && locationRepository.findById(locationId).isEmpty()
+                    ? Optional.of(new Change(
+                            Outcome.REFERENCE_NOT_FOUND, null, "location", locationId))
                     : Optional.empty();
         }
 
-        Person existing = personRepository.findByIdForUpdate(person.getId()).orElse(null);
+        Person existing = personRepository.findByIdForUpdate(personId).orElse(null);
 
         if (existing == null) {
-            return Optional.of(missing("person", person.getId()));
+            return Optional.of(new Change(Outcome.REFERENCE_NOT_FOUND, null, "person", personId));
         }
 
         Worker holder = existing.getWorker();
 
         return holder == null || holder.getId().equals(owner)
                 ? Optional.empty()
-                : Optional.of(new Change(Outcome.CONFLICT, null, "person", person.getId()));
-    }
-
-    private Change directorConflict(Organization organization) {
-        return new Change(Outcome.CONFLICT, null, "director", organization.getId());
-    }
-
-    private Change missing(String subject, long id) {
-        return new Change(Outcome.REFERENCE_NOT_FOUND, null, subject, id);
+                : Optional.of(new Change(Outcome.CONFLICT, null, "person", personId));
     }
 
     /**

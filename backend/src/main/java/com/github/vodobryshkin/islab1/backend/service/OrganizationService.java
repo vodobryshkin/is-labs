@@ -253,23 +253,21 @@ public class OrganizationService {
 
     private Optional<Change> missingReference(Address address) {
         if (address.getId() != null) {
-            return addressRepository.findById(address.getId()).isPresent()
+            long id = address.getId();
+            return addressRepository.findById(id).isPresent()
                     ? Optional.empty()
-                    : Optional.of(missing("address", address.getId()));
+                    : Optional.of(new Change(Outcome.REFERENCE_NOT_FOUND, null, "address", id));
         }
 
         Location town = address.getTown();
 
         if (town != null && town.getId() != null
                 && locationRepository.findById(town.getId()).isEmpty()) {
-            return Optional.of(missing("location", town.getId()));
+            return Optional.of(
+                    new Change(Outcome.REFERENCE_NOT_FOUND, null, "location", town.getId()));
         }
 
         return Optional.empty();
-    }
-
-    private Change missing(String type, long id) {
-        return new Change(Outcome.REFERENCE_NOT_FOUND, null, type, id);
     }
 
     /**

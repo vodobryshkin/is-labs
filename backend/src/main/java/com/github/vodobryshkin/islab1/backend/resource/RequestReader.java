@@ -91,10 +91,11 @@ public class RequestReader {
             throw badRequest("The request body must be a JSON object.");
         }
 
+        Comparator<ConstraintViolation<?>> byPriority =
+                Comparator.comparingInt(violation -> CONSTRAINTS.indexOf(constraintOf(violation)));
         List<ValidationIssue> issues = validator.validate(value).stream()
                 .filter(violation -> !isReferenceField(violation))
-                .collect(Collectors.groupingBy(this::fieldOf,
-                        Collectors.minBy(Comparator.comparingInt(this::orderOf))))
+                .collect(Collectors.groupingBy(this::fieldOf, Collectors.minBy(byPriority)))
                 .values()
                 .stream()
                 .flatMap(Optional::stream)
@@ -102,7 +103,10 @@ public class RequestReader {
                 .toList();
 
         if (!issues.isEmpty()) {
-            throw invalid(issues);
+            throw new WebApplicationException(Response.status(422)
+                    .type(MediaType.APPLICATION_JSON_TYPE)
+                    .entity(new ValidationErrorResponse(issues))
+                    .build());
         }
 
         return value;
@@ -169,19 +173,6 @@ public class RequestReader {
                 .build());
     }
 
-    /**
-     * Создаёт ошибку 422 со списком нарушений полей.
-     *
-     * @param issues нарушения
-     * @return исключение, которое завершает запрос
-     */
-    private WebApplicationException invalid(List<ValidationIssue> issues) {
-        return new WebApplicationException(Response.status(422)
-                .type(MediaType.APPLICATION_JSON_TYPE)
-                .entity(new ValidationErrorResponse(issues))
-                .build());
-    }
-
     private long positive(String name, String raw, long max) {
         if (!raw.matches("-?\\d+")) {
             throw badRequest("Parameter %s must be an integer.".formatted(name));
@@ -215,10 +206,6 @@ public class RequestReader {
         return reference && path.contains(".") && !path.endsWith(".id");
     }
 
-    private int orderOf(ConstraintViolation<?> violation) {
-        return CONSTRAINTS.indexOf(constraintOf(violation));
-    }
-
     /**
      * Путь свойств Java переводится в snake_case контракта, например official_address.town.x.
      */
@@ -231,32 +218,24 @@ public class RequestReader {
 
     private ValidationIssue toIssue(ConstraintViolation<?> violation) {
         String field = fieldOf(violation);
-        String constraint = constraintOf(violation);
-        List<String> rule =
-                RULES.getOrDefault(constraint, List.of("OUT_OF_RANGE", " is out of range."));
-        String code = "Min".equals(constraint)
-                ? "MUST_BE_GREATER_THAN_" + boundName(violation)
-                : rule.get(0);
-        String message = "Min".equals(constraint)
-                ? field + " must be greater than " + bound(violation) + "."
-                : field + rule.get(1);
+        String code;
+        String message;
+        if (violation.getConstraintDescriptor().getAnnotation() instanceof Min min) {
+            // Ограничение Min(-953) в контракте описывается как «больше -954».
+            long bound = min.value() - 1;
+            String boundName = bound < 0 ? "MINUS_" + -bound : String.valueOf(bound);
+            code = "MUST_BE_GREATER_THAN_" + boundName;
+            message = field + " must be greater than " + bound + ".";
+        } else {
+            List<String> rule = RULES.getOrDefault(
+                    constraintOf(violation), List.of("OUT_OF_RANGE", " is out of range."));
+            code = rule.get(0);
+            message = field + rule.get(1);
+        }
         boolean defaultMessage =
                 violation.getConstraintDescriptor().getMessageTemplate().startsWith("{");
 
         return new ValidationIssue(field, code, defaultMessage ? message : violation.getMessage());
-    }
-
-    /**
-     * Граница из ТЗ: ограничение Min(-953) означает «больше -954».
-     */
-    private long bound(ConstraintViolation<?> violation) {
-        return ((Min) violation.getConstraintDescriptor().getAnnotation()).value() - 1;
-    }
-
-    private String boundName(ConstraintViolation<?> violation) {
-        long bound = bound(violation);
-
-        return bound < 0 ? "MINUS_" + -bound : String.valueOf(bound);
     }
 
     private String constraintOf(ConstraintViolation<?> violation) {
