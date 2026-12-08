@@ -1,17 +1,16 @@
 package com.github.vodobryshkin.islab1.backend.resource;
 
-import com.github.vodobryshkin.islab1.backend.dto.corrdinates.CoordinatesRequest;
 import com.github.vodobryshkin.islab1.backend.dto.common.ErrorResponse;
 import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
-import com.github.vodobryshkin.islab1.backend.dto.location.LocationRequest;
-import com.github.vodobryshkin.islab1.backend.dto.person.PersonRequest;
 import com.github.vodobryshkin.islab1.backend.dto.common.ValidationErrorResponse;
 import com.github.vodobryshkin.islab1.backend.dto.common.ValidationIssue;
+import com.github.vodobryshkin.islab1.backend.dto.corrdinates.CoordinatesRequest;
+import com.github.vodobryshkin.islab1.backend.dto.location.LocationRequest;
+import com.github.vodobryshkin.islab1.backend.dto.person.PersonRequest;
+import com.github.vodobryshkin.islab1.backend.json.StrictDeserializer;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.json.bind.Jsonb;
-import jakarta.json.bind.JsonbBuilder;
-import jakarta.json.bind.JsonbConfig;
 import jakarta.json.bind.JsonbException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -50,10 +49,7 @@ public class RequestReader {
             "Size", "Min", "Positive", "DecimalMax", "Pattern", "AssertTrue");
 
     private final Validator validator;
-    private final Jsonb jsonb = JsonbBuilder.create(new JsonbConfig()
-            .withDeserializers(new StrictDeserializer.Text(), new StrictDeserializer.Int32(),
-                    new StrictDeserializer.Int64(), new StrictDeserializer.Float32(),
-                    new StrictDeserializer.Float64()));
+    private final Jsonb jsonb = StrictDeserializer.createJsonb();
 
     /**
      * Создаёт чтение запросов.
