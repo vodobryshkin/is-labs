@@ -6,6 +6,7 @@ import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -140,6 +141,7 @@ public class OrganizationRepository {
      *
      * @param organization организация
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(Organization organization) {
         entityManager.persist(organization);
         entityManager.flush();
@@ -150,6 +152,7 @@ public class OrganizationRepository {
      *
      * @param organization организация
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void delete(Organization organization) {
         entityManager.remove(organization);
         entityManager.flush();

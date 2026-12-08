@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -37,6 +38,7 @@ public class PersonRepository {
      * @param id ID персоны
      * @return персона или пустой результат
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public Optional<Person> findByIdForUpdate(long id) {
         return Optional.ofNullable(
                 entityManager.find(Person.class, id, LockModeType.PESSIMISTIC_WRITE));
@@ -143,6 +145,7 @@ public class PersonRepository {
      *
      * @param person персона
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(Person person) {
         entityManager.persist(person);
     }
@@ -152,6 +155,7 @@ public class PersonRepository {
      *
      * @param person персона
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void unlink(Person person) {
         person.setWorker(null);
         entityManager.flush();
@@ -162,6 +166,7 @@ public class PersonRepository {
      *
      * @param person персона
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void delete(Person person) {
         entityManager.remove(person);
     }

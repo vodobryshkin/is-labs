@@ -4,6 +4,7 @@ import com.github.vodobryshkin.islab1.backend.domain.User;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import java.util.Optional;
 
 /**
@@ -33,6 +34,7 @@ public class UserRepository {
      *
      * @param user пользователь
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(User user) {
         entityManager.persist(user);
         entityManager.flush();

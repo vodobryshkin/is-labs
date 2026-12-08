@@ -59,6 +59,7 @@ public class LocationService {
      * @param location новая локация или ссылка, у которой задан только ID
      * @return сохранённая локация или пустой результат, если локации с таким ID нет
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public Optional<Location> persistOrFind(Location location) {
         if (location.getId() != null) {
             return repository.findById(location.getId());

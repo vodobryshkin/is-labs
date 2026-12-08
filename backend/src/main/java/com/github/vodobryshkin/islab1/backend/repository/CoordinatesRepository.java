@@ -5,6 +5,7 @@ import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Optional;
 
@@ -77,6 +78,7 @@ public class CoordinatesRepository {
      *
      * @param coordinates координаты
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(Coordinates coordinates) {
         entityManager.persist(coordinates);
     }
@@ -86,6 +88,7 @@ public class CoordinatesRepository {
      *
      * @param coordinates координаты
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void delete(Coordinates coordinates) {
         entityManager.remove(coordinates);
         entityManager.flush();

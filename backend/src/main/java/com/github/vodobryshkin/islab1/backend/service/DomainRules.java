@@ -8,12 +8,15 @@ import com.github.vodobryshkin.islab1.backend.repository.OrganizationRepository;
 import com.github.vodobryshkin.islab1.backend.repository.WorkerRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import java.util.Objects;
 
 /**
  * Новые ограничения уникальности.
+ * Проверки выполняются в той же транзакции записи, что и захват блокировки.
  */
 @ApplicationScoped
+@Transactional(Transactional.TxType.MANDATORY)
 public class DomainRules {
     private final DomainWriteLock lock;
     private final OrganizationRepository organizations;
@@ -31,6 +34,9 @@ public class DomainRules {
         this(null, null, null);
     }
 
+    /**
+     * Захватывает блокировку до конца текущей транзакции записи.
+     */
     public void beginWrite() {
         lock.acquire();
     }

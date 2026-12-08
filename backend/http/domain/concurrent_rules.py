@@ -5,7 +5,9 @@ import copy
 import json
 import os
 import secrets
+import subprocess
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
@@ -78,6 +80,46 @@ def race(left, right, expected):
     return result
 
 
+def check_delete_during_attachment(a, b):
+    person_id = created(a, "persons", {
+        "hair_color": "BLACK", "location": {"x": 1, "y": 2, "z": 3},
+        "birthday": "2000-05-06T07:08:09Z", "weight": 70.5, "nationality": "RUSSIA",
+    })
+    worker_id = created(a, "workers", worker("Attachment", status="REGULAR"))
+    psql = ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1"]
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with subprocess.Popen(psql, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True) as attachment:
+            # Удерживаем незавершённую привязку, пока DELETE не упрётся в блокировку.
+            attachment.stdin.write(
+                f"BEGIN;\nUPDATE persons SET worker_id = {worker_id} "
+                f"WHERE person_id = {person_id};\nSELECT pg_backend_pid();\n"
+            )
+            attachment.stdin.flush()
+            pid = int(attachment.stdout.readline())
+            deletion = executor.submit(b.call, "DELETE", f"persons/{person_id}")
+            wait_query = ("SELECT EXISTS (SELECT FROM pg_stat_activity "
+                          f"WHERE {pid} = ANY(pg_blocking_pids(pid)))")
+            try:
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline and not deletion.done():
+                    if subprocess.check_output(psql + ["-c", wait_query],
+                                               text=True, timeout=5).strip() == "t":
+                        break
+                    time.sleep(0.05)
+                else:
+                    raise AssertionError("DELETE did not wait for the row lock")
+            finally:
+                attachment.communicate("COMMIT;\n", timeout=5)
+                assert attachment.returncode == 0
+
+        status, body = deletion.result(timeout=10)
+        assert status == 409, (status, body)
+    assert a.call("GET", f"workers/{worker_id}")[1]["person"]["id"] == person_id
+    print("PASS: deleting a person waits for attachment and then refuses deletion")
+
+
 def main():
     a, b = Client("_a"), Client("_b")
     race(lambda: a.call("POST", "organizations", org(PREFIX + ' «Name»')),
@@ -138,6 +180,8 @@ def main():
     assert updated[0] in [204, 404] and deleted[0] == 204, (updated, deleted)
     assert a.call("GET", f"workers/{disposable}")[0] == 404
     print("PASS: update versus delete")
+
+    check_delete_during_attachment(a, b)
 
 
 if __name__ == "__main__":

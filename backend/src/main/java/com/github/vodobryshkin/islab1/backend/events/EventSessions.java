@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionSynchronizationRegistry;
+import jakarta.transaction.Transactional;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.Session;
 import java.io.IOException;
@@ -39,7 +40,9 @@ public class EventSessions {
 
     /**
      * Планирует одно уведомление DATA_CHANGED после фиксации текущей транзакции.
+     * При откате уведомление не отправляется.
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void changed() {
         if (transactions.getResource(PENDING) != null) {
             return;

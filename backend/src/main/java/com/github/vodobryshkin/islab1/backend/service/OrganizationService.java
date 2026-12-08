@@ -223,11 +223,12 @@ public class OrganizationService {
 
     /**
      * Проверяет новую организацию без записи в БД: ссылки на адреса и локации
-     * и занятость полного названия.
+     * и занятость полного названия. Вызывается в транзакции записи после захвата блокировки.
      *
      * @param organization новая организация
      * @return REFERENCE_NOT_FOUND, CONFLICT или пустой результат
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public Optional<Change> refusal(Organization organization) {
         Optional<Change> missing = missingReference(organization);
 

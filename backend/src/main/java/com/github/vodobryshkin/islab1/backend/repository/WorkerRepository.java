@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -188,6 +189,7 @@ public class WorkerRepository {
      * @param organizationId ID организации
      * @return работники организации
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public List<Worker> findByOrganizationForUpdate(long organizationId) {
         return entityManager.createQuery(
                         "SELECT w FROM Worker w WHERE w.organization.id = :id ORDER BY w.id",
@@ -215,6 +217,7 @@ public class WorkerRepository {
      *
      * @param worker работник
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(Worker worker) {
         entityManager.persist(worker);
         entityManager.flush();
@@ -225,6 +228,7 @@ public class WorkerRepository {
      *
      * @param worker работник
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void delete(Worker worker) {
         entityManager.remove(worker);
         entityManager.flush();

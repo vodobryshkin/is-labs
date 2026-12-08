@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,11 +19,24 @@ public class ImportOperationRepository {
     @PersistenceContext(unitName = "is-lab1")
     private EntityManager entityManager;
 
+    /**
+     * Сохраняет запись истории и отправляет изменения в БД в текущей транзакции.
+     *
+     * @param operation новая операция импорта
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(ImportOperation operation) {
         entityManager.persist(operation);
         entityManager.flush();
     }
 
+    /**
+     * Ищет запись истории и блокирует её до завершения транзакции смены статуса.
+     *
+     * @param id ID операции импорта
+     * @return запись истории или пустой результат
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
     public Optional<ImportOperation> findForUpdate(long id) {
         return Optional.ofNullable(entityManager.find(
                 ImportOperation.class, id, LockModeType.PESSIMISTIC_WRITE));

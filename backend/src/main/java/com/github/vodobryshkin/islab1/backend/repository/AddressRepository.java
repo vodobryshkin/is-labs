@@ -5,6 +5,7 @@ import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -80,6 +81,7 @@ public class AddressRepository {
      *
      * @param address адрес
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void save(Address address) {
         entityManager.persist(address);
     }
@@ -89,6 +91,7 @@ public class AddressRepository {
      *
      * @param address адрес
      */
+    @Transactional(Transactional.TxType.MANDATORY)
     public void delete(Address address) {
         entityManager.remove(address);
         entityManager.flush();

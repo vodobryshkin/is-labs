@@ -139,14 +139,15 @@ public class PersonService {
 
     /**
      * Удаляет персону, если она не связана с работником.
-     * Внешний ключ такому удалению не мешает, поэтому запрет обеспечивает эта проверка.
+     * Блокирует персону до конца транзакции, чтобы проверка связи и удаление не пересекались
+     * с привязкой персоны к работнику.
      *
      * @param id ID персоны
      * @return DONE, NOT_FOUND, IN_USE
      */
     @Transactional
     public Outcome delete(long id) {
-        Optional<Person> person = repository.findById(id);
+        Optional<Person> person = repository.findByIdForUpdate(id);
 
         if (person.isEmpty()) {
             return Outcome.NOT_FOUND;
