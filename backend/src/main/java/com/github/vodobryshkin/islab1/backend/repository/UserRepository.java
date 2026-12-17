@@ -2,6 +2,7 @@ package com.github.vodobryshkin.islab1.backend.repository;
 
 import com.github.vodobryshkin.islab1.backend.domain.User;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
@@ -16,7 +17,7 @@ public class UserRepository {
     private EntityManager entityManager;
 
     /**
-     * Ищет пользователя по логину.
+     * Ищет пользователя по логину и обновляет в кэше его права и хеш пароля из БД.
      *
      * @param username логин
      * @return пользователь или пустой результат
@@ -25,6 +26,7 @@ public class UserRepository {
         return entityManager.createQuery(
                         "SELECT u FROM User u WHERE u.username = :username", User.class)
                 .setParameter("username", username)
+                .setHint("jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH)
                 .getResultStream()
                 .findFirst();
     }

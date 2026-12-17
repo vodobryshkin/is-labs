@@ -7,7 +7,7 @@ command -v psql >/dev/null
 command -v hurl >/dev/null
 
 # API и psql должны смотреть в одну отдельную БД с суффиксом _test.
-psql -X -q -v ON_ERROR_STOP=1 -1 -f "$script_dir/../../db/clean-test-database.sql"
+sh "$script_dir/../reset-test-database.sh"
 
 cleanup() {
     result=$?

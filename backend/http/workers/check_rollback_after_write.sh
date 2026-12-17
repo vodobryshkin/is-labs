@@ -9,7 +9,7 @@ command -v hurl >/dev/null
 
 # Существующий SQL сначала проверяет фактическое имя БД (_test), затем очищает данные.
 # Сервер API должен быть подключён к ЭТОЙ ЖЕ отдельной тестовой БД.
-psql -X -q -v ON_ERROR_STOP=1 -1 -f "$script_dir/../../db/clean-test-database.sql"
+sh "$script_dir/../reset-test-database.sh"
 
 cleanup() {
     result=$?

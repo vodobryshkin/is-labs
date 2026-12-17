@@ -9,7 +9,7 @@ command -v hurl >/dev/null
 
 # Удаляет данные только после проверки фактического имени БД (_test).
 # API и psql должны быть подключены к одной отдельной тестовой БД с новой схемой.
-psql -X -q -v ON_ERROR_STOP=1 -1 -f "$script_dir/../../db/clean-test-database.sql"
+sh "$script_dir/../reset-test-database.sh"
 hurl --test --variable "base_url=$base_url" "$script_dir/prepare_history.hurl.in"
 psql -X -q -v ON_ERROR_STOP=1 -1 -f "$script_dir/history_fixture.sql"
 hurl --test --variable "base_url=$base_url" "$script_dir/history_access.hurl.in"

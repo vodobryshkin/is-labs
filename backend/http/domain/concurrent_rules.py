@@ -86,34 +86,40 @@ def check_delete_during_attachment(a, b):
         "birthday": "2000-05-06T07:08:09Z", "weight": 70.5, "nationality": "RUSSIA",
     })
     worker_id = created(a, "workers", worker("Attachment", status="REGULAR"))
+    update = worker("Attached", status="REGULAR")
+    update["person"] = {"id": person_id}
     psql = ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1"]
 
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        with subprocess.Popen(psql, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              text=True) as attachment:
-            # Удерживаем незавершённую привязку, пока DELETE не упрётся в блокировку.
-            attachment.stdin.write(
-                f"BEGIN;\nUPDATE persons SET worker_id = {worker_id} "
-                f"WHERE person_id = {person_id};\nSELECT pg_backend_pid();\n"
-            )
-            attachment.stdin.flush()
-            pid = int(attachment.stdout.readline())
-            deletion = executor.submit(b.call, "DELETE", f"persons/{person_id}")
-            wait_query = ("SELECT EXISTS (SELECT FROM pg_stat_activity "
-                          f"WHERE {pid} = ANY(pg_blocking_pids(pid)))")
-            try:
-                deadline = time.monotonic() + 10
-                while time.monotonic() < deadline and not deletion.done():
-                    if subprocess.check_output(psql + ["-c", wait_query],
-                                               text=True, timeout=5).strip() == "t":
-                        break
-                    time.sleep(0.05)
-                else:
-                    raise AssertionError("DELETE did not wait for the row lock")
-            finally:
-                attachment.communicate("COMMIT;\n", timeout=5)
-                assert attachment.returncode == 0
+    def wait_for_blocked_request(blocker, request):
+        query = f"SELECT pid FROM pg_stat_activity WHERE {blocker} = ANY(pg_blocking_pids(pid))"
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and not request.done():
+            pid = subprocess.check_output(psql + ["-c", query], text=True, timeout=5).strip()
+            if pid:
+                return int(pid)
+            time.sleep(0.05)
+        raise AssertionError(f"Request did not wait for PostgreSQL session {blocker}")
 
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        with subprocess.Popen(psql, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True) as lock:
+            lock.stdin.write(
+                f"BEGIN;\nSELECT pg_backend_pid() FROM workers WHERE worker_id = {worker_id} "
+                "FOR UPDATE;\n"
+            )
+            lock.stdin.flush()
+            blocker = int(lock.stdout.readline())
+            try:
+                attachment = executor.submit(a.call, "PUT", f"workers/{worker_id}", update)
+                writer = wait_for_blocked_request(blocker, attachment)
+                deletion = executor.submit(b.call, "DELETE", f"persons/{person_id}")
+                wait_for_blocked_request(writer, deletion)
+            finally:
+                lock.communicate("COMMIT;\n", timeout=5)
+                assert lock.returncode == 0
+
+        status, body = attachment.result(timeout=10)
+        assert status == 204, (status, body)
         status, body = deletion.result(timeout=10)
         assert status == 409, (status, body)
     assert a.call("GET", f"workers/{worker_id}")[1]["person"]["id"] == person_id

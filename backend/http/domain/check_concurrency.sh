@@ -6,5 +6,5 @@ command -v psql >/dev/null
 command -v python3 >/dev/null
 
 # API должен использовать ту же отдельную БД с суффиксом _test.
-psql -X -q -v ON_ERROR_STOP=1 -1 -f "$script_dir/../../db/clean-test-database.sql"
+sh "$script_dir/../reset-test-database.sh"
 python3 "$script_dir/concurrent_rules.py"
