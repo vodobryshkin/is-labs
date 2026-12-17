@@ -3,13 +3,16 @@ package com.github.vodobryshkin.islab1.backend.cache;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.sessions.Session;
 import org.eclipse.persistence.sessions.SessionEvent;
 import org.eclipse.persistence.sessions.SessionEventAdapter;
 import org.ehcache.CacheManager;
-import org.ehcache.config.builders.CacheManagerBuilder;
+import org.ehcache.core.EhcacheManager;
+import org.ehcache.core.internal.statistics.DefaultStatisticsService;
+import org.ehcache.core.spi.service.StatisticsService;
 import org.ehcache.xml.XmlConfiguration;
 
 /**
@@ -18,6 +21,7 @@ import org.ehcache.xml.XmlConfiguration;
  */
 public class EhcacheSessionListener extends SessionEventAdapter {
     static final String MANAGER_PROPERTY = CacheManager.class.getName();
+    static final String STATISTICS_PROPERTY = StatisticsService.class.getName();
 
     /**
      * Создаёт менеджер из XML и подключает к общей сессии кэш каждого типа сущностей.
@@ -44,8 +48,9 @@ public class EhcacheSessionListener extends SessionEventAdapter {
         XmlConfiguration config = new XmlConfiguration(configUrl,
                 Thread.currentThread().getContextClassLoader());
         Session session = event.getSession();
+        StatisticsService statistics = new DefaultStatisticsService();
         @SuppressWarnings("PMD.CloseResource")
-        CacheManager manager = CacheManagerBuilder.newCacheManager(config);
+        CacheManager manager = new EhcacheManager(config, List.of(statistics));
         manager.init();
         session.setProperty(MANAGER_PROPERTY, manager);
         try {
@@ -53,6 +58,7 @@ public class EhcacheSessionListener extends SessionEventAdapter {
                 descriptor.setIdentityMapClass(EhcacheIdentityMap.class);
                 session.getIdentityMapAccessor().initializeIdentityMap(descriptor.getJavaClass());
             }
+            session.setProperty(STATISTICS_PROPERTY, statistics);
         } catch (RuntimeException exception) {
             session.removeProperty(MANAGER_PROPERTY);
             manager.close();
@@ -70,6 +76,7 @@ public class EhcacheSessionListener extends SessionEventAdapter {
         Session session = event.getSession();
         CacheManager manager = (CacheManager) session.getProperty(MANAGER_PROPERTY);
         try (manager) {
+            session.removeProperty(STATISTICS_PROPERTY);
             session.removeProperty(MANAGER_PROPERTY);
         }
     }

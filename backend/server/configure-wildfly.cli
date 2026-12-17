@@ -33,6 +33,8 @@ data-source add \
 
 /subsystem=undertow/application-security-domain=is-lab1:add(security-domain=ApplicationDomain, integrated-jaspi=false)
 
+/subsystem=logging/logger=islab1.cache.l2:add(level=OFF)
+
 /subsystem=undertow/servlet-container=default:write-attribute(name=default-session-timeout, value=${env.IS_LAB1_SESSION_TIMEOUT_MINUTES:30})
 
 stop-embedded-server

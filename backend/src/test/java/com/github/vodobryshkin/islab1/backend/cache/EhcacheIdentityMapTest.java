@@ -10,6 +10,8 @@ import java.util.List;
 import org.eclipse.persistence.jpa.JpaEntityManagerFactory;
 import org.ehcache.Cache;
 import org.ehcache.CacheManager;
+import org.ehcache.core.spi.service.StatisticsService;
+import org.ehcache.core.statistics.CacheStatistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,23 @@ class EhcacheIdentityMapTest {
     @AfterEach
     void closeFactory() {
         factory.close();
+    }
+
+    @Test
+    void counts_misses_on_cold_read_and_hits_on_repeated_read() {
+        StatisticsService service = (StatisticsService) factory.unwrap(JpaEntityManagerFactory.class)
+                .getServerSession().getProperty(EhcacheSessionListener.STATISTICS_PROPERTY);
+        CacheStatistics statistics = service.getCacheStatistics("Coordinates");
+        coordinatesCache.remove(id);
+        long initialMisses = statistics.getCacheMisses();
+
+        readCoordinates();
+        long coldMisses = statistics.getCacheMisses();
+        long coldHits = statistics.getCacheHits();
+        readCoordinates();
+
+        assertThat(List.of(coldMisses - initialMisses, statistics.getCacheHits() - coldHits))
+                .allMatch(delta -> delta > 0);
     }
 
     @Test

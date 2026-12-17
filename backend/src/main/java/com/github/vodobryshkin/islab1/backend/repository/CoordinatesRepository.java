@@ -1,5 +1,6 @@
 package com.github.vodobryshkin.islab1.backend.repository;
 
+import com.github.vodobryshkin.islab1.backend.cache.LogCacheStatistics;
 import com.github.vodobryshkin.islab1.backend.domain.Coordinates;
 import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,6 +24,7 @@ public class CoordinatesRepository {
      * @param id ID координат
      * @return координаты или пустой результат
      */
+    @LogCacheStatistics("Coordinates")
     public Optional<Coordinates> findById(long id) {
         return Optional.ofNullable(entityManager.find(Coordinates.class, id));
     }
