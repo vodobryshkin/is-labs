@@ -67,7 +67,7 @@ POST {{base_url}}/imports?format=xml
 X-CSRF-Token: {{csrf}}
 Content-Type: application/octet-stream
 file, data/json_payload.txt;
-HTTP 400
+HTTP 415
 [Asserts]
 jsonpath "$.status" == "FAILED"
 jsonpath "$.message" contains "Unsupported import format"
@@ -86,7 +86,7 @@ POST {{base_url}}/imports
 X-CSRF-Token: {{csrf}}
 Content-Type: application/octet-stream
 file, data/json_payload.dat;
-HTTP 200
+HTTP 201
 [Asserts]
 jsonpath "$.status" == "SUCCESS"
 jsonpath "$.added_count" == 1

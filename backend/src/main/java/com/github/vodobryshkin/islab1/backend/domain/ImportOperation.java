@@ -15,7 +15,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.util.Objects;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 
 /**
  * История одной попытки импорта. Завершённая операция больше не меняет состояние.
@@ -23,7 +22,6 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "import_operations")
 @Getter
-@NoArgsConstructor
 public class ImportOperation {
     @Id
     @SequenceGenerator(name = "import_operations_seq",
@@ -44,6 +42,11 @@ public class ImportOperation {
     @Column(name = "added_count")
     @PositiveOrZero
     private Integer addedCount;
+
+    /** Конструктор для JPA. */
+    public ImportOperation() {
+        // Провайдер заполняет поля после создания экземпляра.
+    }
 
     /**
      * Создаёт незавершённую операцию для вошедшего пользователя.

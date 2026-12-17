@@ -64,9 +64,10 @@ POST {{base_url}}/imports?format=csv
 X-CSRF-Token: {{csrf}}
 Content-Type: application/octet-stream
 file,files/success.json;
-HTTP 415
+HTTP 400
 [Asserts]
 jsonpath "$.status" == "FAILED"
+jsonpath "$.message" contains "CSV header"
 GET {{base_url}}/workers
 HTTP 200
 [Asserts]

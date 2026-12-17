@@ -27,22 +27,33 @@ public class JsonWorkerImportParser implements WorkerImportParser {
 
     @Override
     public List<WorkerRequest> parse(InputStream input) {
-        List<WorkerRequest> records = new ArrayList<>();
-        Integer record = null;
         try (JsonParser parser = Json.createParser(input)) {
             if (!parser.hasNext() || parser.next() != JsonParser.Event.START_ARRAY) {
                 throw new ImportFailure(ImportFailure.Kind.FORMAT,
                         "The import file must contain a JSON array.", null);
             }
-            while (parser.hasNext()) {
-                record = records.size() + 1;
+            List<WorkerRequest> records = readArray(parser);
+            if (parser.hasNext()) {
+                throw new ImportFailure(ImportFailure.Kind.FORMAT,
+                        "Unexpected content after the JSON array.", null);
+            }
+            return records;
+        } catch (JsonException exception) {
+            throw invalidJson(null, exception);
+        }
+    }
+
+    private List<WorkerRequest> readArray(JsonParser parser) {
+        List<WorkerRequest> records = new ArrayList<>();
+        while (true) {
+            int record = records.size() + 1;
+            try {
+                if (!parser.hasNext()) {
+                    throw new ImportFailure(ImportFailure.Kind.FORMAT,
+                            "The JSON array is not complete.", record);
+                }
                 JsonParser.Event event = parser.next();
                 if (event == JsonParser.Event.END_ARRAY) {
-                    record = null;
-                    if (parser.hasNext()) {
-                        throw new ImportFailure(ImportFailure.Kind.FORMAT,
-                                "Unexpected content after the JSON array.", null);
-                    }
                     return List.copyOf(records);
                 }
                 if (event != JsonParser.Event.START_OBJECT) {
@@ -54,14 +65,16 @@ public class JsonWorkerImportParser implements WorkerImportParser {
                             "The file must not contain more than 10000 records.", record);
                 }
                 records.add(jsonb.fromJson(parser.getObject().toString(), WorkerRequest.class));
+            } catch (JsonException | JsonbException exception) {
+                throw invalidJson(record, exception);
             }
-            throw new ImportFailure(ImportFailure.Kind.FORMAT,
-                    "The JSON array is not complete.", record);
-        } catch (JsonException | JsonbException exception) {
-            throw new ImportFailure(ImportFailure.Kind.FORMAT,
-                    "The file contains invalid JSON or a value of the wrong type.",
-                    record, List.of(), exception);
         }
+    }
+
+    private ImportFailure invalidJson(Integer record, Exception cause) {
+        return new ImportFailure(ImportFailure.Kind.FORMAT,
+                "The file contains invalid JSON or a value of the wrong type.",
+                record, List.of(), cause);
     }
 
     /**

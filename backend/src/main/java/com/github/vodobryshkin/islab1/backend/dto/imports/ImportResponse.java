@@ -2,10 +2,12 @@ package com.github.vodobryshkin.islab1.backend.dto.imports;
 
 import com.github.vodobryshkin.islab1.backend.domain.ImportStatus;
 import com.github.vodobryshkin.islab1.backend.dto.common.ValidationIssue;
+import com.github.vodobryshkin.islab1.backend.service.imports.ImportFailure;
 import com.github.vodobryshkin.islab1.backend.service.imports.ImportReport;
 import jakarta.json.bind.annotation.JsonbNillable;
 import jakarta.json.bind.annotation.JsonbProperty;
 import java.util.List;
+import java.util.Optional;
 import lombok.Getter;
 
 /**
@@ -24,12 +26,14 @@ public class ImportResponse {
     private final String message;
     private final List<ValidationIssue> errors;
 
+    /** Формирует ответ по результату завершённой операции. */
     public ImportResponse(ImportReport report) {
         operationId = report.operationId();
         addedCount = report.addedCount();
-        status = report.failure() == null ? ImportStatus.SUCCESS : ImportStatus.FAILED;
-        record = report.failure() == null ? null : report.failure().getRecord();
-        message = report.failure() == null ? null : report.failure().getMessage();
-        errors = report.failure() == null ? List.of() : report.failure().getErrors();
+        var failure = Optional.ofNullable(report.failure());
+        status = failure.isPresent() ? ImportStatus.FAILED : ImportStatus.SUCCESS;
+        record = failure.map(ImportFailure::getRecord).orElse(null);
+        message = failure.map(ImportFailure::getMessage).orElse(null);
+        errors = failure.map(ImportFailure::getErrors).orElseGet(List::of);
     }
 }

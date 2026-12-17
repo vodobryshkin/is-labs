@@ -17,17 +17,23 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PushbackInputStream;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
+/** Читает записи работников из CSV с именованными столбцами. */
 @ApplicationScoped
 public class CsvWorkerImportParser implements WorkerImportParser {
+    private static final List<String> REQUIRED_COLUMNS = List.of(
+            "name", "coordinates_x", "coordinates_y", "salary", "rating", "start_date");
+    private static final byte[] UTF8_BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
     @Override
     public String format() {
@@ -37,12 +43,17 @@ public class CsvWorkerImportParser implements WorkerImportParser {
     @Override
     public List<WorkerRequest> parse(InputStream input) {
         try (Reader reader = reader(input);
-             CSVParser parser = CSVFormat.DEFAULT.builder()
-                     .setHeader()
-                     .setSkipHeaderRecord(true)
-                     .setTrim(true)
-                     .build()
-                     .parse(reader)) {
+                CSVParser parser = CSVFormat.DEFAULT.builder()
+                        .setHeader()
+                        .setSkipHeaderRecord(true)
+                        .setTrim(true)
+                        .build()
+                        .parse(reader)) {
+            if (!parser.getHeaderNames().containsAll(REQUIRED_COLUMNS)) {
+                throw new ImportFailure(ImportFailure.Kind.FORMAT,
+                        "The CSV header must include " + String.join(", ", REQUIRED_COLUMNS) + ".",
+                        null);
+            }
             List<WorkerRequest> records = new ArrayList<>();
             int row = 1;
             for (CSVRecord csvRecord : parser) {
@@ -55,22 +66,17 @@ public class CsvWorkerImportParser implements WorkerImportParser {
                 }
             }
             return records;
-        } catch (ImportFailure e) {
-            throw e;
-        } catch (Exception e) {
+        } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
             throw new ImportFailure(ImportFailure.Kind.FORMAT,
                     "The CSV file could not be read.", null, List.of(), e);
         }
     }
 
     private Reader reader(InputStream input) throws IOException {
-        PushbackInputStream pushback = new PushbackInputStream(input, 3);
-        byte[] bom = new byte[3];
-        int read = pushback.read(bom, 0, 3);
-        if (read < 3 || bom[0] != (byte) 0xEF || bom[1] != (byte) 0xBB || bom[2] != (byte) 0xBF) {
-            if (read > 0) {
-                pushback.unread(bom, 0, read);
-            }
+        PushbackInputStream pushback = new PushbackInputStream(input, UTF8_BOM.length);
+        byte[] prefix = pushback.readNBytes(UTF8_BOM.length);
+        if (!Arrays.equals(prefix, UTF8_BOM)) {
+            pushback.unread(prefix);
         }
         return new InputStreamReader(pushback, StandardCharsets.UTF_8);
     }
