@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns="http://www.ehcache.org/v3">
+    <cache-template name="entity">
+        <expiry>
+            <ttl unit="minutes">10</ttl>
+        </expiry>
+        <heap unit="entries">1000</heap>
+    </cache-template>
+
+    <cache alias="Address" uses-template="entity"/>
+    <cache alias="Coordinates" uses-template="entity"/>
+    <cache alias="Location" uses-template="entity"/>
+    <cache alias="Organization" uses-template="entity"/>
+    <cache alias="Person" uses-template="entity"/>
+    <cache alias="User" uses-template="entity"/>
+    <cache alias="ImportOperation" uses-template="entity"/>
+    <cache alias="Worker" uses-template="entity"/>
+</config>

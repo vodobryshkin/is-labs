@@ -23,6 +23,9 @@
             <property name="jboss.as.jpa.providerModule" value="application"/>
             <property name="eclipselink.target-server" value="JBoss"/>
             <property name="eclipselink.target-database" value="PostgreSQL"/>
+            <property name="eclipselink.deploy-on-startup" value="true"/>
+            <property name="eclipselink.session-event-listener"
+                      value="com.github.vodobryshkin.islab1.backend.cache.EhcacheSessionListener"/>
             <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
             <property name="eclipselink.weaving" value="false"/>
             <property name="eclipselink.logging.level" value="INFO"/>

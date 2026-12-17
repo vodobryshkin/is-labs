@@ -25,6 +25,7 @@ ext {
     yassonVersion = '3.0.4'
     parssonVersion = '1.1.9'
     eclipseLinkVersion = '4.0.9'
+    ehcacheVersion = '3.11.1'
     postgresqlVersion = '42.7.14'
     jakartaPersistenceVersion = '3.1.0'
     resteasyVersion = '6.2.14.Final'
@@ -47,6 +48,11 @@ java {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+war {
+    // Heap-хранилище Ehcache использует sun.misc.Unsafe при инициализации в WildFly.
+    manifest.attributes('Dependencies': 'jdk.unsupported')
 }
 
 checkstyle {
@@ -109,6 +115,14 @@ dependencies {
     implementation("org.eclipse.persistence:org.eclipse.persistence.jpa:${eclipseLinkVersion}") {
         exclude group: 'jakarta.persistence', module: 'jakarta.persistence-api'
     }
+    implementation("org.ehcache:ehcache:${ehcacheVersion}") {
+        capabilities {
+            requireCapability 'org.ehcache:ehcache-jakarta'
+        }
+        // При развёртывании JAXB предоставляет WildFly.
+        exclude group: 'org.glassfish.jaxb', module: 'jaxb-runtime'
+    }
+    testRuntimeOnly 'org.glassfish.jaxb:jaxb-runtime:4.0.9'
     postgresDriver "org.postgresql:postgresql:${postgresqlVersion}"
     serverJacocoAgent "org.jacoco:org.jacoco.agent:${jacoco.toolVersion}:runtime"
 
