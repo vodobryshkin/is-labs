@@ -4,6 +4,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.Objects;
+import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.sessions.Session;
 import org.eclipse.persistence.sessions.SessionEvent;
 import org.eclipse.persistence.sessions.SessionEventAdapter;
@@ -19,7 +20,7 @@ public class EhcacheSessionListener extends SessionEventAdapter {
     static final String MANAGER_PROPERTY = CacheManager.class.getName();
 
     /**
-     * Создаёт менеджер из внешнего XML или ресурса приложения и сохраняет его в сессии.
+     * Создаёт менеджер из XML и подключает к общей сессии кэш каждого типа сущностей.
      *
      * @param event событие открытия сессии
      */
@@ -42,11 +43,21 @@ public class EhcacheSessionListener extends SessionEventAdapter {
 
         XmlConfiguration config = new XmlConfiguration(configUrl,
                 Thread.currentThread().getContextClassLoader());
-        // Менеджер принадлежит сессии и закрывается в postLogout.
+        Session session = event.getSession();
         @SuppressWarnings("PMD.CloseResource")
         CacheManager manager = CacheManagerBuilder.newCacheManager(config);
         manager.init();
-        event.getSession().setProperty(MANAGER_PROPERTY, manager);
+        session.setProperty(MANAGER_PROPERTY, manager);
+        try {
+            for (ClassDescriptor descriptor : session.getDescriptors().values()) {
+                descriptor.setIdentityMapClass(EhcacheIdentityMap.class);
+                session.getIdentityMapAccessor().initializeIdentityMap(descriptor.getJavaClass());
+            }
+        } catch (RuntimeException exception) {
+            session.removeProperty(MANAGER_PROPERTY);
+            manager.close();
+            throw exception;
+        }
     }
 
     /**

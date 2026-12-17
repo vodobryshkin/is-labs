@@ -17,7 +17,7 @@
         <class>com.github.vodobryshkin.islab1.backend.domain.Worker</class>
         <class>com.github.vodobryshkin.islab1.backend.domain.ZonedDateTimeConverter</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
-        <shared-cache-mode>NONE</shared-cache-mode>
+        <shared-cache-mode>ALL</shared-cache-mode>
 
         <properties>
             <property name="jboss.as.jpa.providerModule" value="application"/>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+    <persistence-unit name="ehcache-test" transaction-type="RESOURCE_LOCAL">
+        <provider>org.eclipse.persistence.jpa.PersistenceProvider</provider>
+        <class>com.github.vodobryshkin.islab1.backend.domain.Coordinates</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+        <shared-cache-mode>ALL</shared-cache-mode>
+        <properties>
+            <property name="jakarta.persistence.jdbc.url" value="jdbc:h2:mem:ehcache"/>
+            <property name="jakarta.persistence.schema-generation.database.action" value="create"/>
+            <property name="eclipselink.weaving" value="false"/>
+            <property name="eclipselink.deploy-on-startup" value="true"/>
+            <property name="eclipselink.session-event-listener"
+                      value="com.github.vodobryshkin.islab1.backend.cache.EhcacheSessionListener"/>
+        </properties>
+    </persistence-unit>
+</persistence>
