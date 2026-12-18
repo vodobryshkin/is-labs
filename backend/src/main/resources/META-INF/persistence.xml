@@ -20,6 +20,7 @@
         <shared-cache-mode>ALL</shared-cache-mode>
 
         <properties>
+            <property name="wildfly.jpa.applicationdatasource" value="true"/>
             <property name="jboss.as.jpa.providerModule" value="application"/>
             <property name="eclipselink.target-server" value="JBoss"/>
             <property name="eclipselink.target-database" value="PostgreSQL"/>

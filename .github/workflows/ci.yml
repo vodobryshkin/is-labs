@@ -128,9 +128,8 @@ jobs:
       - name: Build and configure the server
         run: |
           chmod +x gradlew
-          ./gradlew war preparePostgresDriver prepareJacocoAgent
-          "$WILDFLY_HOME/bin/jboss-cli.sh" --file=server/configure-wildfly.cli \
-            -Dpostgres.driver.path="$PWD/build/server/postgresql.jar"
+          ./gradlew war prepareJacocoAgent
+          "$WILDFLY_HOME/bin/jboss-cli.sh" --file=server/configure-wildfly.cli
           psql -v ON_ERROR_STOP=1 -1 -f db/schema.sql
           cp build/libs/backend-1.0-SNAPSHOT.war "$WILDFLY_HOME/standalone/deployments/backend.war"
 

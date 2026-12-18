@@ -1,8 +1,7 @@
 # Однократная настройка WildFly 38 для is-lab1; Docker не нужен.
 #
-#   ./gradlew war preparePostgresDriver
-#   $WILDFLY_HOME/bin/jboss-cli.sh --file=server/configure-wildfly.cli \
-#           -Dpostgres.driver.path=$PWD/build/server/postgresql.jar
+#   ./gradlew war
+#   $WILDFLY_HOME/bin/jboss-cli.sh --file=server/configure-wildfly.cli
 #   psql -v ON_ERROR_STOP=1 -1 -f db/schema.sql
 #   cp build/libs/backend-1.0-SNAPSHOT.war $WILDFLY_HOME/standalone/deployments/backend.war
 #   IS_LAB1_DB_URL=jdbc:postgresql://pg:5432/studs IS_LAB1_DB_USER=... IS_LAB1_DB_PASSWORD=... \
@@ -14,22 +13,6 @@
 # Cookie сессии получает Secure, когда запрос пришёл по HTTPS.
 
 embed-server --std-out=echo --server-config=standalone.xml
-
-deploy ${postgres.driver.path} --name=postgresql.jar
-
-data-source add \
-    --name=IsLab1DS \
-    --jndi-name=java:jboss/datasources/IsLab1DS \
-    --driver-name=postgresql.jar \
-    --connection-url=${env.IS_LAB1_DB_URL} \
-    --user-name=${env.IS_LAB1_DB_USER} \
-    --password=${env.IS_LAB1_DB_PASSWORD} \
-    --jta=true \
-    --use-ccm=true \
-    --validate-on-match=true \
-    --background-validation=false \
-    --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker \
-    --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter
 
 /subsystem=undertow/application-security-domain=is-lab1:add(security-domain=ApplicationDomain, integrated-jaspi=false)
 
