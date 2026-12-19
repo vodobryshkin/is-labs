@@ -112,7 +112,7 @@ public class WorkerService {
     @Transactional
     public Change update(int id, Worker values) {
         rules.beginWrite();
-        Optional<Worker> found = repository.findById(id);
+        Optional<Worker> found = repository.findCurrentById(id);
 
         if (found.isEmpty()) {
             throw new WorkerOperationException(
@@ -158,7 +158,7 @@ public class WorkerService {
     @Transactional
     public Outcome delete(int id) {
         rules.beginWrite();
-        Optional<Worker> worker = repository.findById(id);
+        Optional<Worker> worker = repository.findCurrentById(id);
 
         if (worker.isEmpty()) {
             throw new WorkerOperationException(
@@ -187,7 +187,7 @@ public class WorkerService {
     @Transactional
     public Outcome hire(int workerId, long organizationId) {
         rules.beginWrite();
-        Optional<Worker> worker = repository.findById(workerId);
+        Optional<Worker> worker = repository.findCurrentById(workerId);
 
         if (worker.isEmpty()) {
             throw new WorkerOperationException(

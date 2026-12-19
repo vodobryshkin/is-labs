@@ -5,6 +5,7 @@ import com.github.vodobryshkin.islab1.backend.domain.Status;
 import com.github.vodobryshkin.islab1.backend.domain.Worker;
 import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -30,6 +31,20 @@ public class WorkerRepository {
      */
     public Optional<Worker> findById(int id) {
         return Optional.ofNullable(entityManager.find(Worker.class, id));
+    }
+
+    /**
+     * Читает текущее состояние работника из БД после захвата общей блокировки записи.
+     *
+     * @param id ID работника
+     * @return работник или пустой результат, если строка уже удалена
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public Optional<Worker> findCurrentById(int id) {
+        return entityManager.createQuery("SELECT w FROM Worker w WHERE w.id = :id", Worker.class)
+                .setParameter("id", id)
+                .setHint("jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH)
+                .getResultList().stream().findFirst();
     }
 
     /**

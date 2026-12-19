@@ -80,14 +80,8 @@ def race(left, right, expected):
     return result
 
 
-def check_delete_during_attachment(a, b):
-    person_id = created(a, "persons", {
-        "hair_color": "BLACK", "location": {"x": 1, "y": 2, "z": 3},
-        "birthday": "2000-05-06T07:08:09Z", "weight": 70.5, "nationality": "RUSSIA",
-    })
-    worker_id = created(a, "workers", worker("Attachment", status="REGULAR"))
-    update = worker("Attached", status="REGULAR")
-    update["person"] = {"id": person_id}
+def ordered_writes(worker_id, first, second):
+    """Удерживает строку, пока оба HTTP-запроса не встанут в очередь в заданном порядке."""
     psql = ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1"]
 
     def wait_for_blocked_request(blocker, request):
@@ -110,20 +104,58 @@ def check_delete_during_attachment(a, b):
             lock.stdin.flush()
             blocker = int(lock.stdout.readline())
             try:
-                attachment = executor.submit(a.call, "PUT", f"workers/{worker_id}", update)
-                writer = wait_for_blocked_request(blocker, attachment)
-                deletion = executor.submit(b.call, "DELETE", f"persons/{person_id}")
-                wait_for_blocked_request(writer, deletion)
+                first_request = executor.submit(first)
+                writer = wait_for_blocked_request(blocker, first_request)
+                second_request = executor.submit(second)
+                wait_for_blocked_request(writer, second_request)
             finally:
                 lock.communicate("COMMIT;\n", timeout=5)
                 assert lock.returncode == 0
 
-        status, body = attachment.result(timeout=10)
-        assert status == 204, (status, body)
-        status, body = deletion.result(timeout=10)
-        assert status == 409, (status, body)
+        return first_request.result(timeout=10), second_request.result(timeout=10)
+
+
+def check_delete_during_attachment(a, b):
+    person_id = created(a, "persons", {
+        "hair_color": "BLACK", "location": {"x": 1, "y": 2, "z": 3},
+        "birthday": "2000-05-06T07:08:09Z", "weight": 70.5, "nationality": "RUSSIA",
+    })
+    worker_id = created(a, "workers", worker("Attachment", status="REGULAR"))
+    update = worker("Attached", status="REGULAR")
+    update["person"] = {"id": person_id}
+
+    attached, deleted = ordered_writes(
+        worker_id, lambda: a.call("PUT", f"workers/{worker_id}", update),
+        lambda: b.call("DELETE", f"persons/{person_id}"),
+    )
+
+    assert attached[0] == 204 and deleted[0] == 409, (attached, deleted)
     assert a.call("GET", f"workers/{worker_id}")[1]["person"]["id"] == person_id
     print("PASS: deleting a person waits for attachment and then refuses deletion")
+
+
+def check_update_and_delete(a, b, *, delete_first):
+    worker_id = created(a, "workers", worker("Disposable", status="REGULAR"))
+    path = f"workers/{worker_id}"
+    assert a.call("GET", path)[0] == 200
+    before = a.call("GET", "coordinates")[1]["total_items"]
+
+    def update():
+        return a.call("PUT", path, worker("Changed", status="REGULAR"))
+
+    def delete():
+        return b.call("DELETE", path)
+
+    if delete_first:
+        deleted, updated = ordered_writes(worker_id, delete, update)
+    else:
+        updated, deleted = ordered_writes(worker_id, update, delete)
+
+    assert deleted[0] == 204 and updated[0] == (404 if delete_first else 204), (deleted, updated)
+    for client in (a, b):
+        assert client.call("GET", path)[0] == 404
+    assert a.call("GET", "coordinates")[1]["total_items"] == before + (0 if delete_first else 1)
+    print("PASS: DELETE then PUT" if delete_first else "PASS: PUT then DELETE")
 
 
 def main():
@@ -169,24 +201,8 @@ def main():
     assert a.call("GET", "coordinates")[1]["total_items"] == before_coordinates + nested_won
     print("PASS: standalone organization versus nested creation, no partial worker")
 
-    disposable = created(a, "workers", worker("Disposable", status="REGULAR"))
-    gate = threading.Barrier(2)
-
-    def update():
-        gate.wait(timeout=10)
-        return a.call("PUT", f"workers/{disposable}", worker("Changed", status="REGULAR"))
-
-    def delete():
-        gate.wait(timeout=10)
-        return b.call("DELETE", f"workers/{disposable}")
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        first, second = executor.submit(update), executor.submit(delete)
-        updated, deleted = first.result(timeout=40), second.result(timeout=40)
-    assert updated[0] in [204, 404] and deleted[0] == 204, (updated, deleted)
-    assert a.call("GET", f"workers/{disposable}")[0] == 404
-    print("PASS: update versus delete")
-
+    check_update_and_delete(a, b, delete_first=True)
+    check_update_and_delete(a, b, delete_first=False)
     check_delete_during_attachment(a, b)
 
 
