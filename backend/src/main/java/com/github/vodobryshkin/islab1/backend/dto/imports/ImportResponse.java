@@ -11,7 +11,7 @@ import java.util.Optional;
 import lombok.Getter;
 
 /**
- * Результат синхронной загрузки; operation_id позволяет найти попытку в истории.
+ * Результат загрузки; operation_id позволяет найти попытку в истории.
  */
 @Getter
 public class ImportResponse {
@@ -26,12 +26,17 @@ public class ImportResponse {
     private final String message;
     private final List<ValidationIssue> errors;
 
-    /** Формирует ответ по результату завершённой операции. */
+    /**
+     * Формирует ответ о принятой или завершённой операции.
+     *
+     * @param report состояние импорта к моменту ответа
+     */
     public ImportResponse(ImportReport report) {
         operationId = report.operationId();
         addedCount = report.addedCount();
         var failure = Optional.ofNullable(report.failure());
-        status = failure.isPresent() ? ImportStatus.FAILED : ImportStatus.SUCCESS;
+        status = report.pending() ? ImportStatus.IN_PROGRESS
+                : failure.isPresent() ? ImportStatus.FAILED : ImportStatus.SUCCESS;
         record = failure.map(ImportFailure::getRecord).orElse(null);
         message = failure.map(ImportFailure::getMessage).orElse(null);
         errors = failure.map(ImportFailure::getErrors).orElseGet(List::of);

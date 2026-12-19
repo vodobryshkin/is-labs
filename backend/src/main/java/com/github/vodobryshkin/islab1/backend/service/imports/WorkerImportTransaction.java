@@ -1,7 +1,6 @@
 package com.github.vodobryshkin.islab1.backend.service.imports;
 
 import com.github.vodobryshkin.islab1.backend.dto.worker.WorkerRequest;
-import com.github.vodobryshkin.islab1.backend.service.ImportHistoryService;
 import com.github.vodobryshkin.islab1.backend.service.Outcome;
 import com.github.vodobryshkin.islab1.backend.service.WorkerOperationException;
 import com.github.vodobryshkin.islab1.backend.service.WorkerService;
@@ -16,20 +15,32 @@ import java.util.List;
 @ApplicationScoped
 public class WorkerImportTransaction {
     private final WorkerService workers;
-    private final ImportHistoryService history;
 
+    /**
+     * Создаёт сервис транзакционной записи.
+     *
+     * @param workers операции создания работников
+     */
     @Inject
-    public WorkerImportTransaction(WorkerService workers, ImportHistoryService history) {
+    public WorkerImportTransaction(WorkerService workers) {
         this.workers = workers;
-        this.history = history;
     }
 
+    /**
+     * Создаёт прокси для CDI.
+     */
     protected WorkerImportTransaction() {
-        this(null, null);
+        this(null);
     }
 
-    @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void importWorkers(long operationId, List<WorkerRequest> records, String username) {
+    /**
+     * Добавляет все записи в транзакции шага саги. Любой отказ откатывает весь файл.
+     *
+     * @param records проверенные записи
+     * @param username владелец операции
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void importWorkers(List<WorkerRequest> records, String username) {
         for (int i = 0; i < records.size(); i++) {
             try {
                 workers.create(records.get(i).toEntity(), username);
@@ -43,6 +54,5 @@ public class WorkerImportTransaction {
                         i + 1, List.of(), exception);
             }
         }
-        history.succeed(operationId, records.size());
     }
 }

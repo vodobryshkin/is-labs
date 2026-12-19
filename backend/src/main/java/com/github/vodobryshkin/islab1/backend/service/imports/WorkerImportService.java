@@ -1,46 +1,40 @@
 package com.github.vodobryshkin.islab1.backend.service.imports;
 
+import com.github.vodobryshkin.islab1.backend.repository.ImportOperationRepository;
 import com.github.vodobryshkin.islab1.backend.service.ImportHistoryService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Разбор вне транзакции записи; ошибка истории сохраняется после отката записи данных.
+ * Принимает исходный файл и возвращает результат или идентификатор фоновой операции.
  */
 @ApplicationScoped
 public class WorkerImportService {
     public static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
     private final Instance<WorkerImportParser> parsers;
-    private final ImportFileStore files;
-    private final WorkerImportValidator validator;
-    private final WorkerImportTransaction transaction;
+    private final ImportOperationRepository operations;
     private final ImportHistoryService history;
 
     /**
-     * Создаёт сервис синхронного импорта работников.
+     * Создаёт сервис приёма импорта.
      *
-     * @param parsers обработчики поддерживаемых форматов
-     * @param validator проверка записей
-     * @param transaction транзакция записи работников
-     * @param history история операций
-     * @param files хранилище исходных файлов
+     * @param parsers обработчики форматов
+     * @param operations результаты обработки
+     * @param history приём файлов и сохранение истории
      */
     @Inject
     public WorkerImportService(@Any Instance<WorkerImportParser> parsers,
-            WorkerImportValidator validator, WorkerImportTransaction transaction,
-            ImportHistoryService history, ImportFileStore files) {
-        this.files = files;
+            ImportOperationRepository operations, ImportHistoryService history) {
         this.parsers = parsers;
-        this.validator = validator;
-        this.transaction = transaction;
+        this.operations = operations;
         this.history = history;
     }
 
@@ -48,48 +42,47 @@ public class WorkerImportService {
      * Создаёт прокси сервиса для CDI.
      */
     protected WorkerImportService() {
-        this(null, null, null, null, null);
+        this(null, null, null);
     }
 
     /**
-     * Сохраняет исходный файл до разбора и выполняет импорт работников.
-     * При ошибке разбора файл остаётся доступным в истории. Вставки работников
-     * и отметка об успехе входят в одну транзакцию базы данных.
+     * Сохраняет заявку и ожидает фоновый результат до истечения срока HTTP-запроса.
      *
      * @param input байты загруженного файла
      * @param format выбранный формат JSON или CSV
      * @param username имя владельца операции
-     * @return результат завершённой операции
+     * @return результат либо номер принятой операции, которая ещё выполняется
      */
     @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public ImportReport importFile(InputStream input, String format, String username) {
-        long operationId = history.start(username);
+        String selected;
+        byte[] bytes;
         try {
-            WorkerImportParser parser = parser(format);
-            byte[] file = read(input);
-            String key = "imports/" + operationId + "/source." + parser.format();
-            files.put(key, file);
-            history.attachFile(operationId, key);
-            var records = parser.parse(new ByteArrayInputStream(file));
-            validator.validate(records);
-            transaction.importWorkers(operationId, records, username);
-            return new ImportReport(operationId, records.size(), null);
-        } catch (Exception exception) {
-            ImportFailure failure = failure(exception);
-            history.fail(operationId);
-            return new ImportReport(operationId, null, failure);
+            selected = WorkerImportParser.select(parsers, format).format();
+            bytes = read(input);
+        } catch (ImportFailure failure) {
+            return new ImportReport(history.start(username, null, null), null, failure);
         }
-    }
-
-    private WorkerImportParser parser(String format) {
-        String name = format == null ? "json" : format.strip().toLowerCase(Locale.ROOT);
-        for (WorkerImportParser parser : parsers) {
-            if (parser.format().equals(name)) {
-                return parser;
+        long id = history.start(username, selected, bytes);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (System.nanoTime() - deadline < 0) {
+            try {
+                var result = operations.result(id);
+                if (result.isPresent()) {
+                    Object[] row = result.orElseThrow();
+                    String detail = (String) row[1];
+                    return new ImportReport(id, (Integer) row[0],
+                            detail == null ? null : ImportFailure.fromDetail(detail));
+                }
+                TimeUnit.MILLISECONDS.sleep(150);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (PersistenceException exception) {
+                break;
             }
         }
-        throw new ImportFailure(ImportFailure.Kind.UNSUPPORTED_FORMAT,
-                "Unsupported import format: " + name, null);
+        return new ImportReport(id, null, null);
     }
 
     private byte[] read(InputStream input) {
@@ -107,15 +100,5 @@ public class WorkerImportService {
             throw new ImportFailure(ImportFailure.Kind.FORMAT,
                     "The import file could not be read.", null, List.of(), exception);
         }
-    }
-
-    private ImportFailure failure(Exception exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ImportFailure failure) {
-                return failure;
-            }
-        }
-        return new ImportFailure(ImportFailure.Kind.STORAGE,
-                "Failed to save the import. No objects were added.", null, List.of(), exception);
     }
 }

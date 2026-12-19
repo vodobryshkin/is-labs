@@ -46,6 +46,58 @@ public class ImportOperation {
     @Column(name = "object_key")
     private String objectKey;
 
+    @Enumerated(EnumType.STRING)
+    private ImportStep step;
+
+    @Column(name = "source_format")
+    private String sourceFormat;
+
+    @Column(name = "failure_detail")
+    private String failureDetail;
+
+    /**
+     * Ставит принятый файл в очередь на отправку команды.
+     *
+     * @param format формат исходного файла
+     */
+    public void enqueue(String format) {
+        requireInProgress();
+        sourceFormat = Objects.requireNonNull(format);
+        step = ImportStep.STORE_FILE;
+    }
+
+    /**
+     * Возвращает ключ операции, в том числе до публикации ссылки в истории.
+     *
+     * @return ключ исходного файла
+     */
+    public String sourceKey() {
+        return "imports/" + id + "/source." + sourceFormat;
+    }
+
+    /**
+     * Отмечает подтверждение записи исходного файла.
+     */
+    public void stored() {
+        step = ImportStep.IMPORT_WORKERS;
+    }
+
+    /**
+     * Сохраняет причину отказа и назначает компенсацию технической ошибки.
+     *
+     * @param detail описание ошибки для ответа клиенту
+     * @param compensate требуется ли удалить файл
+     */
+    public void reject(String detail, boolean compensate) {
+        failureDetail = detail;
+        if (compensate) {
+            step = ImportStep.DELETE_FILE;
+        } else {
+            attachFile(sourceKey());
+            fail();
+        }
+    }
+
     /**
      * Связывает выполняющуюся операцию с сохранённым исходным файлом.
      *
@@ -79,6 +131,7 @@ public class ImportOperation {
         }
         addedCount = count;
         status = ImportStatus.SUCCESS;
+        finish();
     }
 
     /**
@@ -87,6 +140,13 @@ public class ImportOperation {
     public void fail() {
         requireInProgress();
         status = ImportStatus.FAILED;
+        finish();
+    }
+
+    @SuppressWarnings("PMD.NullAssignment")
+    private void finish() {
+        step = null;
+        sourceFormat = null;
     }
 
     private void requireInProgress() {

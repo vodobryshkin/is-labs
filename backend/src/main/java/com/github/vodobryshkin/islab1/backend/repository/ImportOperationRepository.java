@@ -1,6 +1,7 @@
 package com.github.vodobryshkin.islab1.backend.repository;
 
 import com.github.vodobryshkin.islab1.backend.domain.ImportOperation;
+import com.github.vodobryshkin.islab1.backend.domain.ImportStep;
 import com.github.vodobryshkin.islab1.backend.dto.common.ListQuery;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -9,6 +10,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -18,6 +20,87 @@ import java.util.Optional;
 public class ImportOperationRepository {
     @PersistenceContext(unitName = "is-lab1")
     private EntityManager entityManager;
+
+    /**
+     * Сохраняет байты в той же транзакции, что и новую операцию.
+     *
+     * @param id номер операции
+     * @param bytes исходный файл
+     */
+    public void saveSource(long id, byte[] bytes) {
+        entityManager.createNativeQuery(
+                "INSERT INTO import_sources (operation_id, content) VALUES (?, ?)")
+                .setParameter(1, id).setParameter(2, bytes).executeUpdate();
+    }
+
+    /**
+     * Возвращает исходный файл обрабатываемой операции.
+     *
+     * @param id номер операции
+     * @return исходные байты
+     */
+    public byte[] source(long id) {
+        return (byte[]) entityManager.createNativeQuery(
+                "SELECT content FROM import_sources WHERE operation_id = ?")
+                .setParameter(1, id).getSingleResult();
+    }
+
+    /**
+     * Удаляет временные байты при фиксации конечного результата.
+     *
+     * @param id номер операции
+     */
+    public void discardSource(long id) {
+        entityManager.createNativeQuery("DELETE FROM import_sources WHERE operation_id = ?")
+                .setParameter(1, id).executeUpdate();
+    }
+
+    /**
+     * Возвращает следующую порцию неотправленных команд.
+     *
+     * @return номера операций в порядке приёма
+     */
+    public List<Long> pendingCommands() {
+        List<?> rows = entityManager.createNativeQuery("SELECT operation_id FROM import_sources "
+                + "WHERE dispatch_pending ORDER BY operation_id LIMIT 100").getResultList();
+        return rows.stream().map(value -> ((Number) value).longValue()).toList();
+    }
+
+    /**
+     * Отмечает команду после подтверждения отправки брокером.
+     *
+     * @param id номер операции
+     */
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void sent(long id) {
+        entityManager.createNativeQuery("UPDATE import_sources SET dispatch_pending = false "
+                + "WHERE operation_id = ? AND dispatch_pending")
+                .setParameter(1, id).executeUpdate();
+    }
+
+    /**
+     * Возвращает следующий шаг из БД без загрузки исходного файла.
+     *
+     * @param id номер операции
+     * @return шаг или пустой результат для завершённой или удалённой операции
+     */
+    public Optional<ImportStep> nextStep(long id) {
+        return entityManager.createQuery("SELECT i.step FROM ImportOperation i "
+                + "WHERE i.id = :id AND i.step IS NOT NULL", ImportStep.class)
+                .setParameter("id", id).getResultList().stream().findFirst();
+    }
+
+    /**
+     * Читает конечный результат из БД без блокировки рабочего шага.
+     *
+     * @param id номер операции
+     * @return число записей и описание ошибки либо пустой результат при ожидании
+     */
+    public Optional<Object[]> result(long id) {
+        return entityManager.createQuery("SELECT i.addedCount, i.failureDetail "
+                + "FROM ImportOperation i WHERE i.id = :id AND i.step IS NULL", Object[].class)
+                .setParameter("id", id).getResultList().stream().findFirst();
+    }
 
     /**
      * Сохраняет запись истории и отправляет изменения в БД в текущей транзакции.
@@ -39,7 +122,8 @@ public class ImportOperationRepository {
     @Transactional(Transactional.TxType.MANDATORY)
     public Optional<ImportOperation> findForUpdate(long id) {
         return Optional.ofNullable(entityManager.find(
-                ImportOperation.class, id, LockModeType.PESSIMISTIC_WRITE));
+                ImportOperation.class, id, LockModeType.PESSIMISTIC_WRITE,
+                Map.of("eclipselink.refresh", true)));
     }
 
     /**

@@ -160,7 +160,7 @@ export interface WorkerRequest {
 
 export interface ImportResult {
     operation_id: number
-    status: 'SUCCESS' | 'FAILED'
+    status: 'IN_PROGRESS' | 'SUCCESS' | 'FAILED'
     added_count: number | null
     record: number | null
     message?: string

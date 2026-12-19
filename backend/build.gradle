@@ -107,6 +107,7 @@ tasks.withType(Pmd).configureEach {
 }
 
 dependencies {
+    compileOnly 'jakarta.jms:jakarta.jms-api:3.1.0'
     compileOnly "jakarta.platform:jakarta.jakartaee-web-api:${jakartaWebProfileVersion}"
 
     implementation("org.eclipse.persistence:org.eclipse.persistence.jpa:${eclipseLinkVersion}") {

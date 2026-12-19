@@ -115,12 +115,12 @@ public class ImportResource {
     }
 
     /**
-     * Создаёт операцию импорта и возвращает её конечный результат.
+     * Создаёт операцию импорта и ожидает её результат в пределах срока запроса.
      *
      * @param input байты файла
      * @param format выбранный формат
      * @param request запрос с аутентифицированным пользователем
-     * @return 201 при успехе, 4xx при отклонении файла или 500 при ошибке хранения
+     * @return 201 при успехе, 202 при ожидании, 4xx при отказе или 500 при ошибке хранения
      */
     @POST
     public Response upload(InputStream input, @QueryParam("format")
@@ -128,6 +128,9 @@ public class ImportResource {
             @Context HttpServletRequest request) {
         String username = request.getUserPrincipal().getName();
         ImportReport report = imports.importFile(input, format, username);
+        if (report.pending()) {
+            return Response.accepted(new ImportResponse(report)).cacheControl(noStore()).build();
+        }
         int status = report.failure() == null ? 201 : switch (report.failure().getKind()) {
             case FORMAT -> 400;
             case VALIDATION -> 422;

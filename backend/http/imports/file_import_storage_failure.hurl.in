@@ -63,6 +63,7 @@ HTTP 200
 jsonpath "$.total_items" == 1
 jsonpath "$.items[0].status" == "FAILED"
 jsonpath "$.items[0].added_count" == null
+jsonpath "$.items[0].has_file" == false
 POST {{base_url}}/imports
 X-CSRF-Token: {{csrf}}
 Content-Type: application/octet-stream

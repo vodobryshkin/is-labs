@@ -25,8 +25,9 @@ COPY server/configure-wildfly.cli /tmp/configure-wildfly.cli
 
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh \
         --file=/tmp/configure-wildfly.cli \
+    && mkdir -p /opt/jboss/wildfly/standalone/data/activemq \
     && rm -rf /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
 
 EXPOSE 8080
 
-CMD ["/opt/jboss/wildfly/bin/standalone.sh", "-b", "0.0.0.0"]
+CMD ["/opt/jboss/wildfly/bin/standalone.sh", "-c", "standalone-full.xml", "-b", "0.0.0.0"]

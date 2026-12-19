@@ -60,6 +60,8 @@ docker exec -i "$DB_CONTAINER" \
   < backend/db/schema.sql
 docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -1 \
   < backend/db/migrations/003_add_import_object_key.sql
+docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -1 \
+  < backend/db/migrations/004_add_import_saga.sql
 
 echo 'Building backend with its Dockerfile...'
 docker build -t is-lab1-backend ./backend
@@ -70,6 +72,7 @@ fi
 
 docker run -d \
   --name "$BACKEND_CONTAINER" \
+  -v is-lab1-artemis-data:/opt/jboss/wildfly/standalone/data/activemq \
   --network "$NETWORK" \
   -e S3_ENDPOINT=http://seaweedfs:8333 -e S3_BUCKET -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
   -p 8080:8080 \

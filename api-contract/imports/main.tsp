@@ -32,10 +32,19 @@ model ImportResult {
     errors: ValidationIssue[];
 }
 
-model UploadResponse<Status extends int32> {
+@doc("Файл принят. Конечный статус доступен в истории по operation_id.")
+model PendingImport {
+    operation_id: int64;
+    status: "IN_PROGRESS";
+    added_count: null;
+    record: null;
+    errors: ValidationIssue[];
+}
+
+model UploadResponse<Status extends int32, Body = ImportResult> {
     @statusCode statusCode: Status;
     @header contentType: "application/json";
-    @body body: ImportResult;
+    @body body: Body;
 }
 
 @post
@@ -45,7 +54,7 @@ op upload(
     @query format?: "json" | "csv" = "json",
     @header contentType: "application/octet-stream",
     @body file: bytes,
-): UploadResponse<201> | UploadResponse<400> | UploadResponse<409> | UploadResponse<413>
+): UploadResponse<201> | UploadResponse<202, PendingImport> | UploadResponse<400> | UploadResponse<409> | UploadResponse<413>
     | UploadResponse<415> | UploadResponse<422> | UploadResponse<500>
     | UnauthorizedError | ForbiddenError;
 

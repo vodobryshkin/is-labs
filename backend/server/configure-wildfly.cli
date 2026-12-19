@@ -5,19 +5,23 @@
 #   psql -v ON_ERROR_STOP=1 -1 -f db/schema.sql
 #   cp build/libs/backend-1.0-SNAPSHOT.war $WILDFLY_HOME/standalone/deployments/backend.war
 #   IS_LAB1_DB_URL=jdbc:postgresql://pg:5432/studs IS_LAB1_DB_USER=... IS_LAB1_DB_PASSWORD=... \
-#           $WILDFLY_HOME/bin/standalone.sh
+#           $WILDFLY_HOME/bin/standalone.sh -c standalone-full.xml
 #
 # Сервер читает переменные окружения при каждом запуске:
 #   IS_LAB1_DB_URL, IS_LAB1_DB_USER, IS_LAB1_DB_PASSWORD -- подключение к PostgreSQL;
 #   IS_LAB1_SESSION_TIMEOUT_MINUTES -- тайм-аут бездействия сессии, по умолчанию 30.
 # Cookie сессии получает Secure, когда запрос пришёл по HTTPS.
 
-embed-server --std-out=echo --server-config=standalone.xml
+embed-server --std-out=echo --server-config=standalone-full.xml
 
 /subsystem=undertow/application-security-domain=is-lab1:add(security-domain=ApplicationDomain, integrated-jaspi=false)
+/subsystem=ejb3/application-security-domain=is-lab1:add(security-domain=ApplicationDomain)
 
 /subsystem=logging/logger=islab1.cache.l2:add(level=OFF)
 
 /subsystem=undertow/servlet-container=default:write-attribute(name=default-session-timeout, value=${env.IS_LAB1_SESSION_TIMEOUT_MINUTES:30})
+
+/subsystem=messaging-activemq/server=default/jms-queue=ImportCommands:add(entries=["java:/jms/queue/ImportCommands"],durable=true)
+/subsystem=messaging-activemq/server=default/address-setting=jms.queue.ImportCommands:add(redelivery-delay=3000,max-delivery-attempts=-1)
 
 stop-embedded-server

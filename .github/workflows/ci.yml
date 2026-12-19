@@ -148,7 +148,7 @@ jobs:
       - name: Start WildFly with the JaCoCo agent
         run: |
           JAVA_OPTS="-javaagent:$PWD/build/server/jacocoagent.jar=destfile=$PWD/build/jacoco/hurl.exec,includes=com.github.vodobryshkin.*" \
-            nohup "$WILDFLY_HOME/bin/standalone.sh" > wildfly.log 2>&1 &
+            nohup "$WILDFLY_HOME/bin/standalone.sh" -c standalone-full.xml > wildfly.log 2>&1 &
           for attempt in $(seq 1 60); do
             [ -f "$WILDFLY_HOME/standalone/deployments/backend.war.deployed" ] && exit 0
             [ -f "$WILDFLY_HOME/standalone/deployments/backend.war.failed" ] && break

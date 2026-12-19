@@ -57,6 +57,15 @@ public class ImportFileStore {
         return client.getObjectAsBytes(request -> request.bucket(bucket).key(key)).asByteArray();
     }
 
+    /**
+     * Удаляет исходный файл при компенсации. Отсутствующий объект уже удалён.
+     *
+     * @param key ключ операции
+     */
+    public void delete(String key) {
+        client.deleteObject(request -> request.bucket(bucket).key(key));
+    }
+
     @PreDestroy
     void close() {
         client.close();

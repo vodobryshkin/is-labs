@@ -75,6 +75,9 @@ function ImportsPage({ userId }: { userId: number }) {
             </form>
             {message && <p role="alert">{message}</p>}
             {state.isLoading && <p role="status">Дождитесь завершения обработки файла.</p>}
+            {result?.status === 'IN_PROGRESS' && (
+                <p role="status">Импорт №{result.operation_id} принят. Обновите историю для просмотра результата.</p>
+            )}
             {result?.status === 'SUCCESS' && (
                 <p role="status">Импорт №{result.operation_id} завершён. Добавлено: {result.added_count}.</p>
             )}

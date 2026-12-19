@@ -52,41 +52,27 @@ public class ImportHistoryService {
     }
 
     /**
-     * Начало сохраняется независимо от будущего отката импортируемых данных.
+     * Создаёт заявку, сохраняет исходный файл и задание на отправку одной транзакцией.
+     *
+     * @param username владелец заявки
+     * @param format формат исходного файла
+     * @param source исходные байты или null при отказе до приёма файла
+     * @return идентификатор операции
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public long start(String username) {
+    public long start(String username, String format, byte[] source) {
         User owner = users.findByUsername(username).orElseThrow();
         ImportOperation operation = new ImportOperation(owner);
+        if (source == null) {
+            operation.fail();
+        } else {
+            operation.enqueue(format);
+        }
         repository.save(operation);
+        if (source != null) {
+            repository.saveSource(operation.getId(), source);
+        }
         return operation.getId();
-    }
-
-    /**
-     * Вызывается внутри транзакции импорта: статус и данные фиксируются вместе.
-     */
-    @Transactional(Transactional.TxType.MANDATORY)
-    public void succeed(long id, int addedCount) {
-        operation(id).succeed(addedCount);
-    }
-
-    /**
-     * Вызывается после выхода из неуспешной транзакции импорта.
-     */
-    @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void fail(long id) {
-        operation(id).fail();
-    }
-
-    /**
-     * Сохраняет связь с загруженным файлом независимо от результата разбора.
-     *
-     * @param id номер операции
-     * @param key ключ записанного объекта
-     */
-    @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void attachFile(long id, String key) {
-        operation(id).attachFile(key);
     }
 
     /**
@@ -104,11 +90,5 @@ public class ImportHistoryService {
     private Long ownerFilter(String username) {
         User caller = users.findByUsername(username).orElseThrow();
         return caller.isAdmin() ? null : caller.getId();
-    }
-
-    private ImportOperation operation(long id) {
-        return repository.findForUpdate(id)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Import operation does not exist."));
     }
 }

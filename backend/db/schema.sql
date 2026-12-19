@@ -66,9 +66,18 @@ CREATE TABLE IF NOT EXISTS import_operations (
     user_id BIGINT NOT NULL REFERENCES users(user_id),
     status VARCHAR(16) NOT NULL CHECK (status IN ('IN_PROGRESS', 'SUCCESS', 'FAILED')),
     object_key VARCHAR(255),
+    step VARCHAR(16) CHECK (step IN ('STORE_FILE', 'IMPORT_WORKERS', 'DELETE_FILE')),
+    source_format VARCHAR(4),
+    failure_detail TEXT,
     added_count INTEGER,
     CONSTRAINT import_operations_result CHECK (
         (status = 'SUCCESS' AND added_count IS NOT NULL AND added_count >= 0)
         OR (status IN ('IN_PROGRESS', 'FAILED') AND added_count IS NULL)
     )
+);
+
+CREATE TABLE IF NOT EXISTS import_sources (
+    operation_id BIGINT PRIMARY KEY REFERENCES import_operations(id) ON DELETE CASCADE,
+    dispatch_pending BOOLEAN NOT NULL DEFAULT TRUE,
+    content BYTEA NOT NULL
 );

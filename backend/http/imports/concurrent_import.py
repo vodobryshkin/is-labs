@@ -4,6 +4,9 @@
 import copy
 import importlib.util
 import json
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -17,6 +20,51 @@ SPEC.loader.exec_module(HTTP)
 def totals(client):
     return {name: client.call("GET", name)[1]["total_items"]
             for name in ["workers", "coordinates", "organizations", "addresses", "persons", "locations"]}
+
+
+def check_repeated_command(payload):
+    client = HTTP.Client("_repeat")
+    data = copy.deepcopy(payload)
+    data[0]["organization"]["full_name"] = HTTP.PREFIX + " Repeat"
+    before = totals(client)
+    psql = ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1"]
+
+    def query(statement):
+        return subprocess.check_output(psql + ["-c", statement], text=True, timeout=5).strip()
+
+    def wait_for(statement):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            result = query(statement)
+            if result:
+                return int(result)
+            time.sleep(0.1)
+        raise AssertionError("Timed out waiting for dispatch: " + statement)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with subprocess.Popen(psql, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True) as lock:
+            lock.stdin.write("BEGIN; LOCK TABLE workers IN SHARE MODE; SELECT 1;\n")
+            lock.stdin.flush()
+            assert lock.stdout.readline().strip() == "1"
+            try:
+                upload = pool.submit(client.call, "POST", "imports", data)
+                operation = wait_for(
+                    "SELECT s.operation_id FROM import_sources s "
+                    "JOIN import_operations i ON i.id=s.operation_id "
+                    "WHERE i.step='IMPORT_WORKERS' AND NOT s.dispatch_pending")
+                query(f"UPDATE import_sources SET dispatch_pending=true WHERE operation_id={operation}")
+                wait_for(f"SELECT operation_id FROM import_sources WHERE operation_id={operation} "
+                         "AND NOT dispatch_pending")
+            finally:
+                lock.communicate("ROLLBACK;\n", timeout=5)
+        status, result = upload.result(timeout=20)
+    assert status == 201 and result["operation_id"] == operation, result
+    assert result["added_count"] == 2 and totals(client)["workers"] == before["workers"] + 2
+    assert query(f"SELECT count(*) FROM import_sources WHERE operation_id={operation}") == "0"
+    with client.http.open(f"{HTTP.BASE}/imports/{operation}/file", timeout=5) as source:
+        assert source.read() == json.dumps(data).encode()
+    print("PASS: two JMS commands for one ID, two workers, original file and no temporary bytes")
 
 
 def main():
@@ -59,6 +107,7 @@ def main():
         assert entry["status"] == "FAILED" and entry["added_count"] is None, entry
         assert result[0][1]["record"] == 2, result
     print("PASS: import versus ordinary create, including rollback before conflicting second record")
+    check_repeated_command(payload)
 
 
 if __name__ == "__main__":
