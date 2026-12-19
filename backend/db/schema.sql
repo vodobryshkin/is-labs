@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS import_operations (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(user_id),
     status VARCHAR(16) NOT NULL CHECK (status IN ('IN_PROGRESS', 'SUCCESS', 'FAILED')),
+    object_key VARCHAR(255),
     added_count INTEGER,
     CONSTRAINT import_operations_result CHECK (
         (status = 'SUCCESS' AND added_count IS NOT NULL AND added_count >= 0)

@@ -3,6 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+export S3_BUCKET="${S3_BUCKET:-worker-imports}"
 DB_CONTAINER=is-lab1-postgres
 BACKEND_CONTAINER=is-lab1-backend
 NETWORK=is-lab1-network
@@ -19,6 +20,7 @@ for command in docker npm; do
 done
 
 docker info >/dev/null 2>&1 || { echo 'Docker daemon is not available' >&2; exit 1; }
+docker compose -f backend/server/seaweedfs.compose.yml up -d
 docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
 docker volume inspect "$VOLUME" >/dev/null 2>&1 || docker volume create "$VOLUME" >/dev/null
 
@@ -56,6 +58,8 @@ fi
 docker exec -i "$DB_CONTAINER" \
   psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -1 \
   < backend/db/schema.sql
+docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -1 \
+  < backend/db/migrations/003_add_import_object_key.sql
 
 echo 'Building backend with its Dockerfile...'
 docker build -t is-lab1-backend ./backend
@@ -67,15 +71,18 @@ fi
 docker run -d \
   --name "$BACKEND_CONTAINER" \
   --network "$NETWORK" \
+  -e S3_ENDPOINT=http://seaweedfs:8333 -e S3_BUCKET -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
   -p 8080:8080 \
   -e IS_LAB1_DB_URL="jdbc:postgresql://${DB_CONTAINER}:5432/${DB_NAME}" \
   -e IS_LAB1_DB_USER="$DB_USER" \
   -e IS_LAB1_DB_PASSWORD="$DB_PASSWORD" \
   is-lab1-backend >/dev/null
 
+docker network connect is-lab1-s3 "$BACKEND_CONTAINER"
+
 echo 'Backend: http://localhost:8080/api/v1'
 echo 'Frontend: http://localhost:5173'
 echo 'Starting frontend...'
 cd frontend
 npm ci
-npm run dev
+IS_LAB1_API_PROXY_TARGET=http://127.0.0.1:8080 npm run dev

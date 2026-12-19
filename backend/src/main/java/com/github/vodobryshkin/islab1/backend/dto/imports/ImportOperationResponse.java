@@ -15,6 +15,9 @@ public class ImportOperationResponse {
     private final ImportStatus status;
     private final String username;
 
+    @JsonbProperty("has_file")
+    private final boolean hasFile;
+
     @JsonbNillable
     @JsonbProperty("added_count")
     private final Integer addedCount;
@@ -26,6 +29,7 @@ public class ImportOperationResponse {
         id = operation.getId();
         status = operation.getStatus();
         username = operation.getUser().getUsername();
+        hasFile = operation.getObjectKey() != null;
         addedCount = operation.getAddedCount();
     }
 }

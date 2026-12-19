@@ -168,6 +168,7 @@ export interface ImportResult {
 }
 
 export interface ImportOperation {
+  has_file: boolean
   id: number
   status: 'IN_PROGRESS' | 'SUCCESS' | 'FAILED'
   username: string

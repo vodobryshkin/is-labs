@@ -101,13 +101,16 @@ function ImportsPage({ userId }: { userId: number }) {
             {history.data && (
                 <>
                     <table>
-                        <thead><tr><th>ID</th><th>Статус</th><th>Пользователь</th><th>Добавлено</th></tr></thead>
+                        <thead><tr><th>ID</th><th>Статус</th><th>Пользователь</th><th>Добавлено</th><th>Файл</th></tr></thead>
                         <tbody>{history.data.items.map((operation) => (
                             <tr key={operation.id}>
                                 <td>{operation.id}</td>
                                 <td>{titles[operation.status]}</td>
                                 <td>{operation.username}</td>
                                 <td>{operation.status === 'SUCCESS' ? operation.added_count : '—'}</td>
+                                <td>{operation.has_file
+                                    ? <a href={`/api/v1/imports/${operation.id}/file`} download>Скачать</a>
+                                    : '—'}</td>
                             </tr>
                         ))}</tbody>
                     </table>

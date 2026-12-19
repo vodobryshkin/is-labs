@@ -77,6 +77,14 @@ jobs:
     runs-on: ubuntu-24.04
 
     services:
+      seaweedfs:
+        image: chrislusf/seaweedfs:4.58
+        env:
+          AWS_ACCESS_KEY_ID: ci-imports
+          AWS_SECRET_ACCESS_KEY: ephemeral-ci-storage
+          S3_BUCKET: worker-imports-test
+        ports:
+          - 127.0.0.1:8333:8333
       postgres:
         image: postgres:17
         env:
@@ -96,6 +104,10 @@ jobs:
         working-directory: backend
 
     env:
+      S3_ENDPOINT: http://127.0.0.1:8333
+      S3_BUCKET: worker-imports-test
+      AWS_ACCESS_KEY_ID: ci-imports
+      AWS_SECRET_ACCESS_KEY: ephemeral-ci-storage
       WILDFLY_VERSION: 38.0.0.Final
       HURL_VERSION: 8.0.1
       PGHOST: localhost
@@ -147,6 +159,9 @@ jobs:
 
       - name: Run Hurl scenarios
         run: sh http/run.sh
+
+      - name: Check import file downloads and permissions
+        run: sh http/imports/check_downloads.sh
 
       - name: Run WebSocket event tests
         run: ./gradlew serverTest

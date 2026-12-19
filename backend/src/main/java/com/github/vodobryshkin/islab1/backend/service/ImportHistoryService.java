@@ -10,6 +10,7 @@ import com.github.vodobryshkin.islab1.backend.repository.UserRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import java.util.Optional;
 
 /**
  * Права просмотра и транзакционные границы истории импорта.
@@ -19,12 +20,21 @@ public class ImportHistoryService {
     private final ImportOperationRepository repository;
     private final UserRepository users;
 
+    /**
+     * Создаёт сервис истории.
+     *
+     * @param repository операции импорта
+     * @param users пользователи и их текущие права
+     */
     @Inject
     public ImportHistoryService(ImportOperationRepository repository, UserRepository users) {
         this.repository = repository;
         this.users = users;
     }
 
+    /**
+     * Создаёт прокси сервиса для CDI.
+     */
     protected ImportHistoryService() {
         this(null, null);
     }
@@ -34,8 +44,7 @@ public class ImportHistoryService {
      */
     @Transactional
     public PageResponse<ImportOperationResponse> list(String username, ListQuery query) {
-        User caller = users.findByUsername(username).orElseThrow();
-        Long ownerId = caller.isAdmin() ? null : caller.getId();
+        Long ownerId = ownerFilter(username);
 
         return new PageResponse<>(repository.findPage(ownerId, query).stream()
                 .map(ImportOperationResponse::new).toList(),
@@ -47,7 +56,8 @@ public class ImportHistoryService {
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public long start(String username) {
-        ImportOperation operation = new ImportOperation(users.findByUsername(username).orElseThrow());
+        User owner = users.findByUsername(username).orElseThrow();
+        ImportOperation operation = new ImportOperation(owner);
         repository.save(operation);
         return operation.getId();
     }
@@ -68,8 +78,37 @@ public class ImportHistoryService {
         operation(id).fail();
     }
 
+    /**
+     * Сохраняет связь с загруженным файлом независимо от результата разбора.
+     *
+     * @param id номер операции
+     * @param key ключ записанного объекта
+     */
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void attachFile(long id, String key) {
+        operation(id).attachFile(key);
+    }
+
+    /**
+     * Проверяет права владельца или администратора перед чтением из S3.
+     *
+     * @param id номер операции
+     * @param username имя текущего пользователя
+     * @return ключ файла или пустой результат при отсутствии доступа или файла
+     */
+    @Transactional
+    public Optional<String> fileKey(long id, String username) {
+        return repository.fileKey(id, ownerFilter(username));
+    }
+
+    private Long ownerFilter(String username) {
+        User caller = users.findByUsername(username).orElseThrow();
+        return caller.isAdmin() ? null : caller.getId();
+    }
+
     private ImportOperation operation(long id) {
         return repository.findForUpdate(id)
-                .orElseThrow(() -> new IllegalArgumentException("Import operation does not exist."));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Import operation does not exist."));
     }
 }

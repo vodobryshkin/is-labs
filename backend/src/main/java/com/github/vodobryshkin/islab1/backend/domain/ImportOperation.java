@@ -43,6 +43,19 @@ public class ImportOperation {
     @PositiveOrZero
     private Integer addedCount;
 
+    @Column(name = "object_key")
+    private String objectKey;
+
+    /**
+     * Связывает выполняющуюся операцию с сохранённым исходным файлом.
+     *
+     * @param key ключ объекта в хранилище
+     */
+    public void attachFile(String key) {
+        requireInProgress();
+        objectKey = Objects.requireNonNull(key);
+    }
+
     /** Конструктор для JPA. */
     public ImportOperation() {
         // Провайдер заполняет поля после создания экземпляра.

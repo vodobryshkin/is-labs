@@ -19,30 +19,57 @@ import java.util.Locale;
 public class WorkerImportService {
     public static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
     private final Instance<WorkerImportParser> parsers;
+    private final ImportFileStore files;
     private final WorkerImportValidator validator;
     private final WorkerImportTransaction transaction;
     private final ImportHistoryService history;
 
+    /**
+     * Создаёт сервис синхронного импорта работников.
+     *
+     * @param parsers обработчики поддерживаемых форматов
+     * @param validator проверка записей
+     * @param transaction транзакция записи работников
+     * @param history история операций
+     * @param files хранилище исходных файлов
+     */
     @Inject
     public WorkerImportService(@Any Instance<WorkerImportParser> parsers,
             WorkerImportValidator validator, WorkerImportTransaction transaction,
-            ImportHistoryService history) {
+            ImportHistoryService history, ImportFileStore files) {
+        this.files = files;
         this.parsers = parsers;
         this.validator = validator;
         this.transaction = transaction;
         this.history = history;
     }
 
+    /**
+     * Создаёт прокси сервиса для CDI.
+     */
     protected WorkerImportService() {
-        this(null, null, null, null);
+        this(null, null, null, null, null);
     }
 
+    /**
+     * Сохраняет исходный файл до разбора и выполняет импорт работников.
+     * При ошибке разбора файл остаётся доступным в истории. Вставки работников
+     * и отметка об успехе входят в одну транзакцию базы данных.
+     *
+     * @param input байты загруженного файла
+     * @param format выбранный формат JSON или CSV
+     * @param username имя владельца операции
+     * @return результат завершённой операции
+     */
     @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public ImportReport importFile(InputStream input, String format, String username) {
         long operationId = history.start(username);
         try {
             WorkerImportParser parser = parser(format);
             byte[] file = read(input);
+            String key = "imports/" + operationId + "/source." + parser.format();
+            files.put(key, file);
+            history.attachFile(operationId, key);
             var records = parser.parse(new ByteArrayInputStream(file));
             validator.validate(records);
             transaction.importWorkers(operationId, records, username);

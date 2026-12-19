@@ -5,6 +5,7 @@ import "@typespec/openapi3";
 import "./common";
 import "./auth";
 import "./workers";
+import "./imports";
 import "./organizations";
 import "./addresses";
 import "./coordinates";
