@@ -1,0 +1,68 @@
+name: islab1-saga-demo
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: saga
+      POSTGRES_PASSWORD: demo-postgres
+      POSTGRES_DB: saga_test
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro,z
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "saga", "-d", "saga_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: chrislusf/seaweedfs:4.58
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: saga-demo
+      AWS_SECRET_ACCESS_KEY: demo-storage
+      S3_BUCKET: saga-demo
+    volumes:
+      - s3-data:/data
+    ports:
+      - "127.0.0.1:18337:8333"
+
+  app:
+    image: quay.io/wildfly/wildfly:38.0.0.Final-jdk21
+    depends_on:
+      db:
+        condition: service_healthy
+      s3:
+        condition: service_started
+    environment:
+      IS_LAB1_DB_URL: jdbc:postgresql://db:5432/saga_test
+      IS_LAB1_DB_USER: saga
+      IS_LAB1_DB_PASSWORD: demo-postgres
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: saga-demo
+      AWS_ACCESS_KEY_ID: saga-demo
+      AWS_SECRET_ACCESS_KEY: demo-storage
+    volumes:
+      - ../build/libs/backend-1.0-SNAPSHOT.war:/tmp/backend.war:ro,z
+      - ../server/configure-wildfly.cli:/tmp/configure-wildfly.cli:ro,z
+    ports:
+      - "127.0.0.1:18081:8080"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        cd /opt/jboss/wildfly
+        if ! test -f standalone/configuration/saga-demo-configured; then
+          bin/jboss-cli.sh --file=/tmp/configure-wildfly.cli
+          touch standalone/configuration/saga-demo-configured
+        fi
+        cp /tmp/backend.war standalone/deployments/backend.war
+        exec bin/standalone.sh -c standalone-full.xml -b 0.0.0.0
+volumes:
+  db-data:
+  s3-data:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SAGA_DEMO_SUBNET:-10.204.73.0/28}
