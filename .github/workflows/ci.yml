@@ -163,6 +163,9 @@ jobs:
       - name: Check import file downloads and permissions
         run: sh http/imports/check_downloads.sh
 
+      - name: Check import rollback on database write failure
+        run: sh http/imports/check_import_storage_failure.sh
+
       - name: Run WebSocket event tests
         run: ./gradlew serverTest
 
